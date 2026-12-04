@@ -14,7 +14,7 @@ export function Celebrate() {
   const L = game.s.life!;
   return (
     <div class="lf-celebrate" role="status" aria-live="polite" onClick={() => (celebrate.value = null)}>
-      <div class="confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 0.12}s`, background: ['#4F8DEB', '#34B89A', '#F5B942', '#E05D5D', '#a78bfa'][i % 5] }} />)}</div>
+      <div class="confetti" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 0.12}s`, background: ['#E07A4F', '#F2B544', '#D9604C', '#4E9A5F', '#C98BB0'][i % 5] }} />)}</div>
       <div class="card">
         <Avatar age={game.life.age} sex={L.sex} seed={L.born * -1 + L.pref} grow student={game.life.isStudent()} job={!!game.career.st.job} />
         <b>{c.title}</b>

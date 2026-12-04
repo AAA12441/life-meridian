@@ -152,8 +152,53 @@ export function advanceBlock(): string | null {
  * （まとめて進めても計算を省略しない）。重要な出来事・選択が発生したら、その日で止まる。
  */
 export async function advance(months: number, label = `${months}か月`): Promise<boolean> {
+  return advanceDays(months * DAYS_MONTH, label);
+}
+
+// ===== 進める幅（前回の選択を覚える） =====
+export type StepId = 'w' | 'm' | 'q' | 'h' | 'y';
+export const STEPS: { id: StepId; days: number; short: string; label: string }[] = [
+  { id: 'w', days: 5, short: '1週', label: '1週間' },
+  { id: 'm', days: 20, short: '1か月', label: '1か月' },
+  { id: 'q', days: 60, short: '3か月', label: '3か月' },
+  { id: 'h', days: 120, short: '半年', label: '半年' },
+  { id: 'y', days: 240, short: '1年', label: '1年' },
+];
+const STEP_KEY = 'jinsei.step';
+function loadStep(): StepId { try { const v = localStorage.getItem(STEP_KEY); if (STEPS.some((s) => s.id === v)) return v as StepId; } catch { /* noop */ } return 'm'; }
+export const timeStep = signal<StepId>(loadStep());
+export function setTimeStep(id: StepId) { timeStep.value = id; try { localStorage.setItem(STEP_KEY, id); } catch { /* noop */ } }
+
+/** 次の節目（給料日は除く。5年以内）。「次の節目へ」ボタンの行き先 */
+export function nextMilestone(): { label: string; days: number } | null {
+  const L = game.s.life;
+  if (!L || L.dead) return null;
+  const e = game.life.nextEvents().find((x) => x.label !== '給料日' && x.days >= 1 && x.days <= 5 * 240);
+  return e ? { label: e.label, days: e.days } : null;
+}
+export function advanceToMilestone() {
+  const m = nextMilestone();
+  if (m) void advanceDays(m.days, `「${m.label}」まで`);
+}
+
+// ===== 自動進行の速さ =====
+export type AutoSpeed = 'slow' | 'normal' | 'fast';
+export const AUTO_SPEEDS: { id: AutoSpeed; label: string; pause: number; days: number }[] = [
+  { id: 'slow', label: 'ゆっくり', pause: 1200, days: 20 },
+  { id: 'normal', label: 'ふつう', pause: 450, days: 20 },
+  { id: 'fast', label: 'はやい', pause: 60, days: 60 },
+];
+export const autoSpeed = signal<AutoSpeed>((() => { try { const v = localStorage.getItem('jinsei.auto'); if (v === 'slow' || v === 'fast') return v; } catch { /* noop */ } return 'normal'; })());
+export function cycleAutoSpeed() {
+  const i = AUTO_SPEEDS.findIndex((s) => s.id === autoSpeed.value);
+  autoSpeed.value = AUTO_SPEEDS[(i + 1) % AUTO_SPEEDS.length].id;
+  try { localStorage.setItem('jinsei.auto', autoSpeed.value); } catch { /* noop */ }
+}
+
+/** ゲーム内の時間を days 日進める（1か月＝20日）。advance() の本体 */
+export async function advanceDays(days: number, label: string): Promise<boolean> {
   if (advancing.value || advanceBlock()) return false;
-  const total = months * DAYS_MONTH;
+  const total = Math.max(1, Math.round(days));
   cancelAdvance = false;
   game.s.life!.halt = null;
   haltNote.value = null;
@@ -193,8 +238,10 @@ export function toggleAuto() {
   const run = async () => {
     autoTimer = null;
     if (!autoPlay.value) return;
-    const ok = await advance(1, '自動進行');
-    if (ok && autoPlay.value && !advanceBlock()) autoTimer = setTimeout(run, 500); else stopAuto();
+    const sp = AUTO_SPEEDS.find((s) => s.id === autoSpeed.value) ?? AUTO_SPEEDS[1];
+    const ok = await advanceDays(sp.days, '自動進行');
+    const pause = (AUTO_SPEEDS.find((s) => s.id === autoSpeed.value) ?? sp).pause;
+    if (ok && autoPlay.value && !advanceBlock()) autoTimer = setTimeout(run, pause); else stopAuto();
   };
   void run();
 }

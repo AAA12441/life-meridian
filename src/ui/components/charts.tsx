@@ -10,17 +10,17 @@ import { cls, px, short } from '../format';
 // グラフの色：明るいテーマ（既定）と暗いテーマで切り替える（グラフ作成時に読む）
 const isLight = () => typeof document !== 'undefined' && document.documentElement.classList.contains('light');
 const C = {
-  get up() { return isLight() ? '#1E9463' : '#1ec98f'; },
-  get down() { return isLight() ? '#D04848' : '#f04a5d'; },
-  get grid() { return isLight() ? 'rgba(148,163,184,0.25)' : 'rgba(31,42,58,0.55)'; },
-  get text() { return isLight() ? '#64748B' : '#8a9ab2'; },
-  get gold() { return isLight() ? '#4F8DEB' : '#d1a954'; },
-  get blue() { return isLight() ? '#2F6FD6' : '#5b8def'; },
+  get up() { return isLight() ? '#3E8E57' : '#1ec98f'; },
+  get down() { return isLight() ? '#C2453A' : '#f04a5d'; },
+  get grid() { return isLight() ? 'rgba(180,150,120,0.22)' : 'rgba(31,42,58,0.55)'; },
+  get text() { return isLight() ? '#76604F' : '#8a9ab2'; },
+  get gold() { return isLight() ? '#E07A4F' : '#d1a954'; },
+  get blue() { return isLight() ? '#B9552F' : '#5b8def'; },
   get violet() { return isLight() ? '#7C5CD6' : '#a77bff'; },
-  get border() { return isLight() ? '#E2E8F0' : '#1f2a3a'; },
-  get cross() { return isLight() ? '#94A3B8' : '#5d6b80'; },
-  get crossBg() { return isLight() ? '#243247' : '#1c2636'; },
-  get net() { return isLight() ? '#243247' : '#ffffff'; },
+  get border() { return isLight() ? '#EBDFCE' : '#1f2a3a'; },
+  get cross() { return isLight() ? '#B8A48E' : '#5d6b80'; },
+  get crossBg() { return isLight() ? '#3A2A1E' : '#1c2636'; },
+  get net() { return isLight() ? '#3A2A1E' : '#ffffff'; },
   get sig() { return isLight() ? '#D69A1E' : '#e8c547'; },
 };
 

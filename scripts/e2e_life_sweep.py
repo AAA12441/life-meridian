@@ -59,7 +59,7 @@ with sync_playwright() as p:
             # 時間を1か月進める（画面からの操作）
             cur['where'] = f'{stage}#advance'
             pg.goto(URL + '?debug#home'); pg.wait_for_timeout(250); dismiss()
-            btn = pg.locator('.lf-tbtn', has_text='1か月')
+            btn = (pg.locator('.lf-steps button', has_text='1か月').first.click() if pg.locator('.lf-steps button', has_text='1か月').count() else None, pg.locator('.lf-go'))[1]
             if btn.count() and btn.first.is_enabled():
                 btn.first.click(); pg.wait_for_function('!document.querySelector(".lf-prog")', timeout=60000)
         ctx.close()

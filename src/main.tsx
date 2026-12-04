@@ -11,7 +11,7 @@ import { boot, ready } from './ui/store';
 import { startAudio } from './audio/bind';
 
 function Root() {
-  if (!ready.value) return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', color: '#64748B' }}>世界を準備しています…</div>;
+  if (!ready.value) return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', color: '#76604F' }}>世界を準備しています…</div>;
   return <App />;
 }
 
@@ -19,6 +19,7 @@ function Root() {
 let theme: string | null = null;
 try { theme = localStorage.getItem('jinsei.theme'); } catch { /* noop */ }
 if (theme !== 'dark') document.documentElement.classList.add('light');
+document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#080c14' : '#FBF6EF');
 render(<Root />, document.getElementById('app')!);
 startAudio();
 void boot();

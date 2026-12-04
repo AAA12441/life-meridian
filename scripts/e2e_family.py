@@ -39,7 +39,7 @@ with sync_playwright() as p:
     print('gen', pg.evaluate('window.__game.s.life.gen'), 'age', pg.evaluate('window.__game.life.age'), pg.evaluate('window.__game.life.name'))
     pg.screenshot(path=f'{OUT}/f6_heir.png', full_page=True); overflow('heir')
     pg.goto(URL + '?debug#life-family'); pg.wait_for_timeout(400); pg.screenshot(path=f'{OUT}/f7_tree.png', full_page=True); overflow('tree')
-    btn = pg.locator('.lf-tbtn', has_text='1年')
+    btn = (pg.locator('.lf-steps button', has_text='1年').first.click() if pg.locator('.lf-steps button', has_text='1年').count() else None, pg.locator('.lf-go'))[1]
     pg.goto(URL + '?debug#home'); pg.wait_for_timeout(300)
     for _ in range(6):
         if pg.locator('.lf-ask').count(): pg.locator('.lf-opt:not([disabled])').first.click(); pg.wait_for_timeout(150)

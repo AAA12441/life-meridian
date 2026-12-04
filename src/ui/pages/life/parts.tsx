@@ -1,9 +1,9 @@
 // 人生シミュレーションの共通部品（人物の絵・能力バー・時間操作・選択のモーダル・年齢制限の案内）
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { AlertCircle, ChevronRight, FastForward, Lock, Pause, Play, Square } from 'lucide-preact';
+import { AlertCircle, CalendarDays, ChevronRight, FastForward, Gauge, Lock, Play, SkipForward, Square } from 'lucide-preact';
 import { gameDate } from '../../../engine/calendar';
 import { cls } from '../../format';
-import { advance, advanceBlock, advancing, autoPlay, game, haltNote, hrefOf, rev, stopAdvance, toast, toggleAuto } from '../../store';
+import { AUTO_SPEEDS, STEPS, advanceBlock, advanceDays, advanceToMilestone, advancing, autoPlay, autoSpeed, cycleAutoSpeed, game, haltNote, hrefOf, nextMilestone, rev, setTimeStep, stopAdvance, timeStep, toast, toggleAuto } from '../../store';
 
 /** 年齢の段階（指示書の9段階）。学生か・働いているかで大学生／若手社会人を分ける */
 export type Band = 'baby' | 'toddler' | 'kid' | 'elem' | 'jhs' | 'hs' | 'univ' | 'young' | 'mid' | 'senior';
@@ -12,8 +12,8 @@ export function bandOf(age: number, student = false, job = false): Band {
   if (age < 23 && (student || !job)) return 'univ'; if (age < 40) return 'young'; if (age < 65) return 'mid'; return 'senior';
 }
 const BAND_BG: Record<Band, [string, string]> = {
-  baby: ['#fde9ef', '#fbd5e1'], toddler: ['#fff1d6', '#ffe1a8'], kid: ['#e4f6ee', '#c8eedd'], elem: ['#e3efff', '#c9defd'], jhs: ['#e8eaf7', '#d2d7f0'], hs: ['#e4f1fb', '#cde4f6'],
-  univ: ['#efe8fb', '#ddd0f5'], young: ['#e6f0fb', '#d0e1f5'], mid: ['#eef1f5', '#dae1ea'], senior: ['#f6efe4', '#ebdcc6'],
+  baby: ['#fde9ef', '#fbd5e1'], toddler: ['#fff1d6', '#ffe1a8'], kid: ['#eef6e2', '#dcedc4'], elem: ['#fff0df', '#fddcb8'], jhs: ['#fbe9e3', '#f5d2c5'], hs: ['#fdf0d8', '#f8dfae'],
+  univ: ['#f6e8f0', '#ecd2e0'], young: ['#fbeadb', '#f4d5b9'], mid: ['#f3ece3', '#e6d8c6'], senior: ['#f6efe4', '#ebdcc6'],
 };
 /** 年齢・性別に応じた人物の絵（SVG）。同じ画風で10段階に描き分ける */
 export function Avatar({ age, sex, seed = 0, size, dead, grow, student, job }: { age: number; sex: 'm' | 'f'; seed?: number; size?: 'sm' | 'lg'; dead?: boolean; grow?: boolean; student?: boolean; job?: boolean }) {
@@ -87,28 +87,55 @@ export function TimeControls() {
   rev.value;
   const adv = advancing.value, auto = autoPlay.value;
   const block = advanceBlock();
-  const go = (m: number, label: string) => { void advance(m, label); };
-  const gd = gameDate(game.day);
+  const life = game.life, day = game.day;
+  const step = STEPS.find((s) => s.id === timeStep.value) ?? STEPS[1];
+  const now = gameDate(day), to = gameDate(day + step.days);
+  const toAge = life.ageAt(day + step.days);
+  const ms = nextMilestone();
+  const sp = AUTO_SPEEDS.find((s) => s.id === autoSpeed.value) ?? AUTO_SPEEDS[1];
+  const dateTxt = (g: ReturnType<typeof gameDate>) => `${g.year}年目 ${g.month}月${g.dom}日`;
+  const left = adv ? adv.total - adv.done : 0;
   return (
-    <div class="lf-time" role="group" aria-label="時間を進める">
-      {haltNote.value && !adv && <div class="lf-halt"><AlertCircle /><span>ここで止まりました：{haltNote.value}</span></div>}
-      {adv ? (
-        <>
-          <div class="lf-wait">
-            <span>{adv.label}を進めています… {gd.year}年目 {gd.month}月（{game.life.age}歳）</span>
-            <button class="btn sm" onClick={() => stopAdvance()}><Square />止める</button>
+    <div class={cls('lf-time', (adv || auto) && 'running')} role="group" aria-label="時間を進める">
+      <div class="lf-time-now">
+        <span class="d"><CalendarDays />{dateTxt(now)}（{now.wd}）</span>
+        <span class="a">{life.age}歳</span>
+        {ms && !adv && !auto && <span class="n" title="次の節目">次：{ms.label}<b>あと{ms.days}日</b></span>}
+      </div>
+      {haltNote.value && !adv && !auto && <div class="lf-halt"><AlertCircle /><span>ここで止まりました：{haltNote.value}</span></div>}
+      {adv || auto ? (
+        <div class="lf-run">
+          <div class="lf-run-top">
+            <span class="lbl">{auto ? <><FastForward />自動で進行中</> : <><Play />{adv!.label}を進めています</>}</span>
+            {adv && <span class="left">あと{left}日</span>}
           </div>
-          <div class="lf-prog" aria-hidden="true"><i style={{ width: `${(adv.done / adv.total) * 100}%` }} /></div>
-        </>
-      ) : (
-        <div class="lf-time-row">
-          <button class="lf-tbtn main" disabled={!!block} onClick={() => go(1, '1か月')}><span>1か月</span><small>進める</small></button>
-          <button class="lf-tbtn" disabled={!!block} onClick={() => go(3, '3か月')}><span>3か月</span><small>進める</small></button>
-          <button class="lf-tbtn" disabled={!!block} onClick={() => go(12, '1年')}><span>1年</span><small>進める</small></button>
-          <button class={cls('lf-tbtn', auto && 'on')} disabled={!!block && !auto} onClick={() => toggleAuto()} aria-pressed={auto}>{auto ? <Pause /> : <FastForward />}<small>{auto ? '停止' : '自動'}</small></button>
+          <div class="lf-prog" aria-hidden="true"><i style={{ width: adv ? `${(adv.done / adv.total) * 100}%` : '100%' }} class={cls(!adv && 'idle')} /></div>
+          <div class="lf-run-btns">
+            {auto && <button class="lf-speed" onClick={() => cycleAutoSpeed()} aria-label={`速さ：${sp.label}（タップで切り替え）`}><Gauge />{sp.label}</button>}
+            <button class="btn lf-stop" onClick={() => stopAdvance()}><Square />止める</button>
+          </div>
+          <p class="lf-run-note">誕生日・入学・選択などの大事な出来事があると、その日で自動的に止まります</p>
         </div>
+      ) : (
+        <>
+          <div class="lf-steps" role="radiogroup" aria-label="進める幅">
+            {STEPS.map((s) => <button role="radio" aria-checked={s.id === step.id} class={cls(s.id === step.id && 'on')} onClick={() => setTimeStep(s.id)}>{s.short}</button>)}
+          </div>
+          <div class="lf-time-row2">
+            <button class="lf-go" disabled={!!block} onClick={() => void advanceDays(step.days, step.label)}>
+              <Play class="pl" />
+              <span class="t"><b>{step.label}進める</b><small>→ {dateTxt(to)}{toAge !== life.age ? `・${toAge}歳` : ''}</small></span>
+            </button>
+            <button class="lf-side" disabled={!!block || !ms} onClick={() => advanceToMilestone()} aria-label={ms ? `次の節目「${ms.label}」まで進める` : '次の節目はまだありません'}>
+              <SkipForward /><small>{ms ? '節目まで' : '節目なし'}</small>
+            </button>
+            <button class="lf-side" disabled={!!block} onClick={() => toggleAuto()} aria-label="自動で進める">
+              <FastForward /><small>自動</small>
+            </button>
+          </div>
+        </>
       )}
-      {block && !adv && <p class="lf-hint" style={{ marginTop: 6 }}>{block}</p>}
+      {block && !adv && !auto && <p class="lf-hint" style={{ marginTop: 6 }}>{block}</p>}
     </div>
   );
 }

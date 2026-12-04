@@ -40,20 +40,6 @@
 @media (min-width: 560px) { .lf-bars.cols { grid-template-columns: 1fr 1fr; column-gap: 18px; } }
 
 /* 時間操作 */
-.lf-time { position: sticky; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 20; background: rgba(11, 17, 28, 0.96); backdrop-filter: blur(10px); border: 1px solid var(--line-2); border-radius: 14px; padding: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
-@media (min-width: 901px) { .lf-time { bottom: 12px; } }
-.lf-time-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.lf-tbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel-2); cursor: pointer; font-weight: 700; font-size: 13.5px; }
-.lf-tbtn small { font-size: 10px; font-weight: 500; color: var(--sub); }
-.lf-tbtn svg { width: 16px; height: 16px; }
-.lf-tbtn:disabled { opacity: 0.4; cursor: not-allowed; }
-.lf-tbtn.main { background: linear-gradient(180deg, #e0bb67, #b58c3b); border-color: #b58c3b; color: #1a1205; }
-.lf-tbtn.main small { color: #4a360d; }
-.lf-tbtn.on { border-color: var(--up); color: var(--up); background: var(--up-dim); }
-.lf-halt { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; color: var(--gold-2); margin-bottom: 8px; }
-.lf-halt svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
-.lf-prog { height: 6px; border-radius: 999px; background: var(--panel-3); overflow: hidden; margin-top: 8px; }
-.lf-prog i { display: block; height: 100%; background: var(--gold); transition: width 0.15s linear; }
 .lf-wait { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); }
 
 /* 過ごし方・選択肢のチップ */
@@ -184,7 +170,6 @@
   .lf-hero { grid-template-columns: 80px 1fr; gap: 10px; }
   .lf-avatar { width: 80px; height: 94px; }
   .lf-money .v { font-size: 13px; }
-  .lf-tbtn { font-size: 12.5px; }
 }
 
 

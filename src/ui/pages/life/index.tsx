@@ -314,7 +314,7 @@ export function ActHub() {
 export function MoreHub() {
   rev.value;
   const [light, setLight] = useState(document.documentElement.classList.contains('light'));
-  const flip = () => { const v = !light; setLight(v); document.documentElement.classList.toggle('light', v); try { localStorage.setItem('jinsei.theme', v ? 'light' : 'dark'); } catch { /* noop */ } };
+  const flip = () => { const v = !light; setLight(v); document.documentElement.classList.toggle('light', v); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', v ? '#FBF6EF' : '#080c14'); try { localStorage.setItem('jinsei.theme', v ? 'light' : 'dark'); } catch { /* noop */ } };
   const links = [
     { path: '/news', label: '経済ニュース', sub: '景気・企業・世界の動き', icon: Newspaper },
     { path: '/world', label: '世界経済', sub: 'GDP・物価・金利・為替', icon: Globe },
@@ -333,7 +333,7 @@ export function MoreHub() {
       <SlotSection />
       <section class="lf-card">
         <h2>{light ? <Sun /> : <Moon />}表示</h2>
-        <div class="lf-rowbtn"><div><b>{light ? '明るい配色' : '暗い配色'}</b><div class="d">{light ? '標準の配色です。カジノ・競馬・宝くじは夜の街なので暗い配色で表示します' : '目にやさしい暗い配色。夜に遊ぶときに'}</div></div><button class="btn" onClick={flip}>{light ? '暗い配色にする' : '明るい配色にする'}</button></div>
+        <div class="lf-rowbtn"><div><b>{light ? '暖色の明るい配色' : '暗い配色'}</b><div class="d">{light ? '標準の配色です（クリーム色の地にテラコッタと琥珀）。カジノ・競馬・宝くじは夜の街なので暗い配色で表示します' : '目にやさしい暗い配色。夜に遊ぶときに'}</div></div><button class="btn" onClick={flip}>{light ? '暗い配色にする' : '明るい配色にする'}</button></div>
       </section>
       <p class="lf-note" style={{ textAlign: 'center' }}>MERIDIAN LIFE v{__APP_VERSION__}（{__BUILT_AT__}）・ゲーム内のお金はすべて架空です</p>
     </div>

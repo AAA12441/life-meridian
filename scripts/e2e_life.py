@@ -37,7 +37,7 @@ with sync_playwright() as p:
         age = pg.evaluate('window.__game.life.age'); dead = pg.evaluate('!!window.__game.s.life.dead')
         if dead or age >= YEARS: break
         settle()
-        btn = pg.locator('.lf-tbtn', has_text='1年')
+        btn = (pg.locator('.lf-steps button', has_text='1年').first.click() if pg.locator('.lf-steps button', has_text='1年').count() else None, pg.locator('.lf-go'))[1]
         if btn.count() and btn.first.is_enabled():
             btn.first.click()
             pg.wait_for_function('!document.querySelector(".lf-prog")', timeout=120000)
