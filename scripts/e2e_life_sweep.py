@@ -3,7 +3,7 @@ import sys, json
 from playwright.sync_api import sync_playwright
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:4173/'
 OUT = sys.argv[2] if len(sys.argv) > 2 else '/tmp/sweep'
-ROUTES = ['home', 'life', 'life-family', 'life-school', 'life-living', 'life-timeline', 'life-records', 'act', 'biz', 'more', 'assets', 'bank',
+ROUTES = ['home', 'life', 'life-family', 'life-school', 'life-living', 'life-roadmap', 'inbox', 'life-timeline', 'life-records', 'act', 'biz', 'more', 'assets', 'bank',
   'market', 'funds', 'funds-plans', 'funds-compare', 'portfolio', 'dividend', 'dividend-stocks', 'advisor', 'bonds', 'estate', 'sectors', 'history',
   'career', 'career-jobs', 'career-pay', 'career-gigs', 'learn', 'learn-courses', 'learn-certs', 'learn-tree', 'casino', 'casino-roulette', 'casino-slots', 'casino-blackjack',
   'lottery', 'racing', 'news', 'world', 'calendar', 'achievements', 'settings']
@@ -28,7 +28,8 @@ with sync_playwright() as p:
         cur = {'where': ''}
         def dismiss():
             for _ in range(5):
-                if pg.locator('.rankup').count(): pg.locator('.rankup .btn').first.click(); pg.wait_for_timeout(120)
+                if pg.locator('.lf-unlock').count(): pg.locator('.lf-unlock-foot .btn').click(); pg.wait_for_timeout(120)
+                elif pg.locator('.rankup').count(): pg.locator('.rankup .btn').first.click(); pg.wait_for_timeout(120)
                 elif pg.locator('.lf-ask').count(): pg.locator('.lf-opt:not([disabled])').last.click(); pg.wait_for_timeout(120)
                 else: break
         pg.on('console', lambda m: errs.append(f"[{vw}] {cur['where']} console: {m.text[:200]}") if m.type == 'error' else None)

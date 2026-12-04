@@ -7,7 +7,22 @@ import { EPOCH, TICKS_PER_DAY } from '../../engine/data';
 import type { Candle } from '../../engine/types';
 import { cls, px, short } from '../format';
 
-const C = { up: '#1ec98f', down: '#f04a5d', grid: 'rgba(31,42,58,0.55)', text: '#8a9ab2', gold: '#d1a954', blue: '#5b8def', violet: '#a77bff' };
+// グラフの色：明るいテーマ（既定）と暗いテーマで切り替える（グラフ作成時に読む）
+const isLight = () => typeof document !== 'undefined' && document.documentElement.classList.contains('light');
+const C = {
+  get up() { return isLight() ? '#1E9463' : '#1ec98f'; },
+  get down() { return isLight() ? '#D04848' : '#f04a5d'; },
+  get grid() { return isLight() ? 'rgba(148,163,184,0.25)' : 'rgba(31,42,58,0.55)'; },
+  get text() { return isLight() ? '#64748B' : '#8a9ab2'; },
+  get gold() { return isLight() ? '#4F8DEB' : '#d1a954'; },
+  get blue() { return isLight() ? '#2F6FD6' : '#5b8def'; },
+  get violet() { return isLight() ? '#7C5CD6' : '#a77bff'; },
+  get border() { return isLight() ? '#E2E8F0' : '#1f2a3a'; },
+  get cross() { return isLight() ? '#94A3B8' : '#5d6b80'; },
+  get crossBg() { return isLight() ? '#243247' : '#1c2636'; },
+  get net() { return isLight() ? '#243247' : '#ffffff'; },
+  get sig() { return isLight() ? '#D69A1E' : '#e8c547'; },
+};
 
 function timeLabel(t: number, intraday: boolean) {
   const sec = t - EPOCH;
@@ -66,11 +81,11 @@ function baseOptions(el: HTMLElement, intraday: boolean) {
   return {
     ...touchOptions(),
     width: el.clientWidth, height: el.clientHeight,
-    layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: C.text, fontFamily: 'JetBrains Mono, monospace', fontSize: 11, panes: { separatorColor: '#1f2a3a', separatorHoverColor: '#2a374b' } },
+    layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: C.text, fontFamily: 'JetBrains Mono, monospace', fontSize: 11, panes: { separatorColor: C.border, separatorHoverColor: '#2a374b' } },
     grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
-    crosshair: { mode: CrosshairMode.Normal, vertLine: { color: '#5d6b80', labelBackgroundColor: '#1c2636' }, horzLine: { color: '#5d6b80', labelBackgroundColor: '#1c2636' } },
-    rightPriceScale: { borderColor: '#1f2a3a' },
-    timeScale: { borderColor: '#1f2a3a', rightOffset: 4, tickMarkFormatter: (t: Time) => timeLabel(t as number, intraday) },
+    crosshair: { mode: CrosshairMode.Normal, vertLine: { color: C.cross, labelBackgroundColor: C.crossBg }, horzLine: { color: C.cross, labelBackgroundColor: C.crossBg } },
+    rightPriceScale: { borderColor: C.border },
+    timeScale: { borderColor: C.border, rightOffset: 4, tickMarkFormatter: (t: Time) => timeLabel(t as number, intraday) },
     localization: { timeFormatter: (t: Time) => timeLabel(t as number, intraday), priceFormatter: (p: number) => px(p) },
   };
 }
@@ -143,7 +158,7 @@ export function StockChart(p: StockChartProps) {
     const vol = chart.addSeries(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'custom', formatter: (v: number) => short(v) }, lastValueVisible: false, priceLineVisible: false });
     chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     const ma = p.ma ? [
-      chart.addSeries(LineSeries, { color: '#e8c547', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }),
+      chart.addSeries(LineSeries, { color: C.sig, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }),
       chart.addSeries(LineSeries, { color: C.blue, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }),
       chart.addSeries(LineSeries, { color: C.violet, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }),
     ] : [];
@@ -158,7 +173,7 @@ export function StockChart(p: StockChartProps) {
     if (p.showMacd) {
       s.hist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane);
       s.macd = chart.addSeries(LineSeries, { color: C.blue, lineWidth: 1, priceLineVisible: false, lastValueVisible: false }, pane);
-      s.sig = chart.addSeries(LineSeries, { color: '#e8c547', lineWidth: 1, priceLineVisible: false, lastValueVisible: false }, pane);
+      s.sig = chart.addSeries(LineSeries, { color: C.sig, lineWidth: 1, priceLineVisible: false, lastValueVisible: false }, pane);
       pane++;
     }
     const panes = chart.panes();
@@ -334,7 +349,7 @@ export function AssetMixChart({ points, mode, height = 260 }: { points: MixPoint
         const c = MIX_CATS[i];
         layers.push(chart.addSeries(AreaSeries, { lineColor: c.color, topColor: c.color, bottomColor: c.color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }));
       }
-      net = chart.addSeries(LineSeries, { color: '#ffffff', lineWidth: 2, priceLineVisible: false, lastValueVisible: true });
+      net = chart.addSeries(LineSeries, { color: C.net, lineWidth: 2, priceLineVisible: false, lastValueVisible: true });
     } else {
       const c = MIX_CATS.find((x) => x.k === mode)!;
       layers.push(chart.addSeries(AreaSeries, { lineColor: c.color, topColor: c.color + '55', bottomColor: c.color + '00', lineWidth: 2, priceLineVisible: false }));
@@ -385,7 +400,7 @@ export function SeriesChart({ series, height = 220, fmt = (v: number) => v.toFix
     const s = series.map((x) => x.area
       ? chart.addSeries(AreaSeries, { lineColor: x.color, topColor: x.color + '33', bottomColor: x.color + '00', lineWidth: 2, priceLineVisible: false, priceScaleId: x.scale ?? 'right' })
       : chart.addSeries(LineSeries, { color: x.color, lineWidth: 2, priceLineVisible: false, priceScaleId: x.scale ?? 'right' }));
-    if (series.some((x) => x.scale === 'left')) chart.applyOptions({ leftPriceScale: { visible: true, borderColor: '#1f2a3a' } });
+    if (series.some((x) => x.scale === 'left')) chart.applyOptions({ leftPriceScale: { visible: true, borderColor: C.border } });
     if (base !== undefined && s[0]) s[0].createPriceLine({ price: base, color: 'rgba(138,154,178,0.45)', lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: false });
     st.current = { chart, s, key: '' };
     const ro = new ResizeObserver(() => { chart.applyOptions({ width: node.clientWidth }); chart.timeScale().fitContent(); });

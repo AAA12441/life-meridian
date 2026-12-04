@@ -198,6 +198,7 @@ export class Game {
       notify: (text, tone) => g.emit({ type: 'notice', text, tone }),
       news: (n) => { pushNews(g.s, n); },
       changed: () => g.afterChange(),
+      block: (f) => g.featBlock(f),
     };
     this.estate = new EstateSim(this.host);
     this.lottery = new LotterySim(this.host);
@@ -214,6 +215,7 @@ export class Game {
       notify: (text, tone) => g.emit({ type: 'notice', text, tone }),
       news: (n) => { pushNews(g.s, n); },
       changed: () => g.afterChange(),
+      block: (f) => g.featBlock(f),
       company: (id) => g.byId.get(id),
       goldPrice: () => g.s.gold?.price ?? 24_000,
       tax: (gain) => g.applyTax(gain),
@@ -649,7 +651,11 @@ export class Game {
     if (this.s.trades.length > MAX_TRADES) this.s.trades.length = MAX_TRADES;
   }
 
+  /** 年齢などで解放されていない機能なら、その理由（人生を止めた状態では常に null） */
+  featBlock(f: string): string | null { return this.life ? this.life.featBlock(f) : null; }
+
   marketOrder(id: string, side: Side, qty: number): Result {
+    if (side === 'buy') { const b = this.featBlock('stocks'); if (b) return { ok: false, error: b }; }
     if (!this.guard(`mkt:${id}:${side}`)) return { ok: false, error: '処理中です。少し待ってから再度お試しください' };
     const c = this.byId.get(id);
     if (!c || c.status === 'delisted') return { ok: false, error: 'この銘柄は取引できません' };
@@ -658,6 +664,7 @@ export class Game {
   }
 
   placeOrder(id: string, side: Side, type: 'limit' | 'stop', qty: number, price: number): Result {
+    if (side === 'buy') { const b = this.featBlock('stocks'); if (b) return { ok: false, error: b }; }
     if (!this.guard(`ord:${id}:${side}:${type}`)) return { ok: false, error: '処理中です。少し待ってから再度お試しください' };
     const c = this.byId.get(id);
     if (!c || c.status !== 'listed') return { ok: false, error: 'この銘柄には予約注文を出せません' };
@@ -754,6 +761,7 @@ export class Game {
   // ===== カジノ（共通ウォレット） =====
   /** 賭け金を引き落とす。残高不足なら false */
   casinoDebit(amount: number): boolean {
+    if (this.featBlock('gamble')) return false;
     if (!(amount > 0) || !Number.isFinite(amount)) return false;
     if (amount > this.s.cash + 1e-9) return false;
     this.s.cash -= amount;
@@ -863,6 +871,8 @@ export class Game {
       for (const n of s.news) {
         if (n.id === newsBefore) break;
         if (n.importance >= 2) this.emit({ type: 'news', title: n.title, importance: n.importance, cat: n.cat, companies: n.companies, item: n });
+        // 重要な経済ニュースは、18歳からは通知センターにも残す（子どもの間は量が多すぎるため残さない）
+        if (n.importance >= 3 && this.life && this.life.age >= 18) this.life.inbox('news', n.title, '/news');
       }
     }
     this.updateExtremes();
@@ -1015,6 +1025,7 @@ export class Game {
     return Math.max(0, Math.floor(lot.face - lot.face * (lot.coupon / 100)));
   }
   buyBond(id: BondId, face: number): Result {
+    { const b = this.featBlock('stocks'); if (b) return { ok: false, error: b }; }
     if (!this.guard(`bond:${id}`)) return { ok: false, error: '処理中です。少し待ってから再度お試しください' };
     const def = BOND_MAP[id];
     if (!def) return { ok: false, error: '銘柄が見つかりません' };
@@ -1092,6 +1103,7 @@ export class Game {
     return 24_000 * (m.cpi / 100) * Math.pow(a.fx / COUNTRY_MAP.armelia.fx0, 0.9) * Math.exp(0.01 * years);
   }
   buyGold(grams: number): Result {
+    { const b = this.featBlock('stocks'); if (b) return { ok: false, error: b }; }
     if (!this.guard('gold:buy')) return { ok: false, error: '処理中です。少し待ってから再度お試しください' };
     if (!Number.isInteger(grams) || grams <= 0) return { ok: false, error: '1グラム単位で入力してください' };
     const g = this.gold;
@@ -1149,6 +1161,7 @@ export class Game {
 
   /** IPOの抽選申込。100株単位、上場前日まで */
   applyIpo(id: number, qty: number): Result {
+    { const b = this.featBlock('stocks'); if (b) return { ok: false, error: b }; }
     const s = this.s;
     const ipo = s.ipos.find((i) => i.id === id);
     if (!ipo || ipo.status !== 'upcoming') return { ok: false, error: 'このIPOには申し込めません' };
@@ -1320,7 +1333,7 @@ export class Game {
     s.rankIndex = ri;
     for (const a of ACHIEVEMENTS) {
       if (s.achievements[a.id]) continue;
-      if (a.check(s, total)) { s.achievements[a.id] = s.tick || 1; this.emit({ type: 'achievement', id: a.id, name: a.name }); }
+      if (a.check(s, total)) { s.achievements[a.id] = s.tick || 1; this.emit({ type: 'achievement', id: a.id, name: a.name }); this.life?.inbox('achievement', `実績「${a.name}」を達成した（${a.desc}）`, '/achievements'); }
     }
   }
 

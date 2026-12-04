@@ -187,14 +187,6 @@
   .lf-tbtn { font-size: 12.5px; }
 }
 
-/* ライトモード（試験的）：人生の画面と枠まわり。カジノ・競馬など一部の画面は暗い配色のまま */
-html.light { --bg: #f3f5f9; --bg-2: #e9edf3; --panel: #ffffff; --panel-2: #f4f6fa; --panel-3: #e4e9f1; --line: #dde3ec; --line-2: #c6cfdc; --text: #141b27; --sub: #566277; --mute: #667286; --gold: #9a7420; --gold-2: #7d5c12; --gold-dim: rgba(154, 116, 32, 0.12); --up: #0d9a6b; --down: #d6334a; color-scheme: light; }
-html.light .topbar { background: rgba(255, 255, 255, 0.94); }
-html.light .bottom-nav, html.light .sub-nav, html.light .lf-time { background: rgba(255, 255, 255, 0.96); }
-html.light .lf-avatar { background: linear-gradient(180deg, #dfe8f5, #c9d6e8); }
-html.light .lf-hero, html.light .lf-end, html.light .lf-bcard { background: linear-gradient(160deg, #ffffff, #eef2f8); }
-html.light .lf-birth { background: radial-gradient(circle at 50% 0%, #ffffff, var(--bg) 70%); }
-html.light .side { background: #ffffff; }
 
 /* 金額の入力・選べる行 */
 .lf-amt { display: grid; gap: 4px; font-size: 12px; color: var(--sub); }

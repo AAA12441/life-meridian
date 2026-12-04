@@ -220,6 +220,7 @@ export class LotterySim implements Extension {
 
   /** 組＋番号くじ：mode=bara（10枚1組・下1桁0〜9）/renban（連続番号）/free（枚数指定・番号はランダム） */
   buyDraw(id: LotteryId, mode: 'bara' | 'renban' | 'free', qty: number): BuyResult {
+    { const b = this.h.block?.('gamble'); if (b) return { ok: false, msg: b }; }
     const d = LOTTERY_MAP[id];
     if (!d || d.kind !== 'draw') return { ok: false, msg: '種類が正しくありません' };
     const c = this.check(d);
@@ -258,6 +259,7 @@ export class LotterySim implements Extension {
 
   /** ロト：lines は各口の数字（重複なし・範囲内） */
   buyLoto(id: LotteryId, lines: number[][], mode: 'manual' | 'quick' = 'manual'): BuyResult {
+    { const b = this.h.block?.('gamble'); if (b) return { ok: false, msg: b }; }
     const d = LOTTERY_MAP[id];
     if (!d || d.kind !== 'loto') return { ok: false, msg: '種類が正しくありません' };
     const c = this.check(d);
@@ -277,6 +279,7 @@ export class LotterySim implements Extension {
 
   /** ナンバーズ */
   buyNumbers(id: LotteryId, picks: NumPick[]): BuyResult {
+    { const b = this.h.block?.('gamble'); if (b) return { ok: false, msg: b }; }
     const d = LOTTERY_MAP[id];
     if (!d || d.kind !== 'numbers') return { ok: false, msg: '種類が正しくありません' };
     const c = this.check(d);
@@ -309,6 +312,7 @@ export class LotterySim implements Extension {
 
   /** スクラッチ：購入した瞬間に等級と絵柄を確定して保存 */
   buyScratch(qty: number): { ok: true; cards: ScratchCard[] } | { ok: false; msg: string } {
+    { const b = this.h.block?.('gamble'); if (b) return { ok: false, msg: b }; }
     const d = LOTTERY_MAP.scratch;
     qty = Math.floor(qty);
     if (!(qty >= 1 && qty <= 100)) return { ok: false, msg: '1回の購入は1〜100枚です' };

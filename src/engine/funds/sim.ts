@@ -456,6 +456,7 @@ export class FundSim implements Extension {
 
   /** 金額を指定して買う（端数口数あり）。基準価額で約定し、手数料はかからない */
   buy(id: string, yen: number, src: 'manual' | 'plan' = 'manual', plan?: number): Result<{ units: number; nav: number }> {
+    { const b = this.h.block?.('funds'); if (b) return { ok: false, error: b }; }
     const f = this.st.funds[id];
     if (!f) return { ok: false, error: 'ファンドが見つかりません' };
     const a = Math.floor(yen);
@@ -580,6 +581,7 @@ export class FundSim implements Extension {
 
   /** 積立プランの作成（有効化はプレイヤーが明示的に選んだときのみ） */
   createPlan(input: Partial<Plan>): Result<{ plan: Plan }> {
+    { const b = this.h.block?.('funds'); if (b) return { ok: false, error: b }; }
     const day = this.h.day;
     const p: Plan = {
       id: this.st.nextPlanId, name: input.name?.trim() || `積立プラン${this.st.nextPlanId}`, enabled: input.enabled ?? false,

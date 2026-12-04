@@ -143,6 +143,7 @@ export function advanceBlock(): string | null {
   if (tabInactive.value) return '別のタブで開かれています';
   if (!L) return null;
   if (L.dead) return '人生は幕を閉じました';
+  if (L.newFeats?.length) return '新しく解放された機能を確認してください';
   if (L.pending) return '先に選択が必要です';
   return null;
 }
@@ -175,6 +176,7 @@ export async function advance(months: number, label = `${months}か月`): Promis
     advancing.value = null;
     game.s.life!.halt = null;
     haltNote.value = halted;
+    if (halted) maybeCelebrate();
     if (halted || cancelAdvance) stopAuto();
     rev.value++; tickRev.value++;
     saveLocalSync(game.s);
@@ -195,6 +197,21 @@ export function toggleAuto() {
     if (ok && autoPlay.value && !advanceBlock()) autoTimer = setTimeout(run, 500); else stopAuto();
   };
   void run();
+}
+
+// ===== 節目の演出（スキップ可） =====
+export interface Celebration { title: string; sub: string }
+export const celebrate = signal<Celebration | null>(null);
+/** 進行が止まった理由が節目の出来事なら、演出を出す（store.advance から呼ぶ） */
+export function maybeCelebrate() {
+  const L = game.s.life;
+  if (!L || L.dead || settings.value.skipAnimations || settings.value.reduceMotion) return;
+  const top = L.log[0];
+  if (!top || !top.big || top.d !== game.day) return;
+  const t = top.t;
+  const kind = /に入学|に入園/.test(t) ? '入学おめでとう！' : /を卒業/.test(t) ? '卒業おめでとう！' : /入社|として働き始め/.test(t) && top.cat === '仕事' ? '就職おめでとう！'
+    : /と結婚した/.test(t) ? '結婚おめでとう！' : /が生まれた/.test(t) && top.cat === '子育て' ? '誕生おめでとう！' : top.cat === '節目' && /誕生日|歳になった/.test(t) ? 'お誕生日おめでとう！' : '';
+  if (kind) celebrate.value = { title: kind, sub: t };
 }
 
 // ===== 過去の人生の記録（セーブとは別に残す。初期化しても消えない） =====
@@ -307,13 +324,35 @@ export async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushSync(); });
   window.addEventListener('pagehide', flushSync);
   window.addEventListener('beforeunload', () => { if (!tabInactive.value && !needBirth.peek()) saveLocalSync(game.s); });
-  window.addEventListener('hashchange', () => { route.value = hashToPath(location.hash); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', () => { const prev = route.value; route.value = hashToPath(location.hash); onRoute(prev, route.value); });
+  game.life?.visit(route.value);
+}
+
+// ===== 画面の移動：スクロール位置の保持と、NEWマークの消去 =====
+const scrollMemo = new Map<string, number>();
+/** 画面を移ったとき：前の画面のスクロール位置を覚え、戻ってきたら復元する（初めての画面は先頭から） */
+function onRoute(prev: string, next: string) {
+  if (prev === next) return;
+  scrollMemo.set(prev, window.scrollY);
+  if (scrollMemo.size > 60) scrollMemo.delete(scrollMemo.keys().next().value!);
+  const y = scrollMemo.get(next) ?? 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+  try { game.life?.visit(next); } catch { /* noop */ }
+  navCount++;
+}
+let navCount = 0;
+/** 戻る：履歴があれば1つ前へ。なければ、そのカテゴリーの先頭へ */
+export function goBack(fallback: string) {
+  // このタブで画面を移ったことがあるときだけ「1つ前」へ（外から直接開いたときは、カテゴリーの先頭へ）
+  if (navCount > 0 && history.length > 1) { navCount -= 2; history.back(); } else navigate(fallback);
 }
 
 export function navigate(path: string) {
   const h = pathToHash(path);
-  try { if (location.hash.slice(1) !== h) location.hash = h; } catch { /* noop */ }
+  const prev = route.value;
+  try { if (location.hash.slice(1) !== h) { location.hash = h; return; } } catch { /* noop */ }
   route.value = path;
+  onRoute(prev, path);
 }
 
 export async function newGame(difficulty: Difficulty, scenario?: string, birth: BirthOpts = {}, seed?: number) {

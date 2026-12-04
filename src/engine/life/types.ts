@@ -185,6 +185,18 @@ export interface LifeState {
   preg?: number;
   /** 先祖の記録（2代目以降） */
   ancestors?: Ancestor[];
+  /** 解放した機能（id → 解放した日）・使ったことのある機能（NEWマークを消す） */
+  unlocked?: Record<string, number>;
+  featSeen?: Record<string, number>;
+  /** まだ確認していない解放（通知画面に出す）と、その見出し */
+  newFeats?: string[];
+  newFeatTitle?: string;
+  /** 通知センター */
+  inbox?: InboxItem[];
+  /** 遺言で多く残す子ども（人物の id） */
+  will?: number | null;
+  /** 仕事の記録のうち、通知センターに送った最後の日 */
+  careerSeen?: number;
 }
 
 export interface BirthOpts {
@@ -231,3 +243,6 @@ export interface Bank {
   /** 非課税枠：枠で買った元本・今年使った額・その年・投資の元本合計・これまでに戻った税 */
   nisa: { p: number; year: number; y: number; basis: number; saved: number };
 }
+
+export type InboxKind = 'unlock' | 'birthday' | 'school' | 'job' | 'promo' | 'cert' | 'family' | 'achievement' | 'news' | 'money' | 'health' | 'biz' | 'life';
+export interface InboxItem { id: number; d: number; age: number; kind: InboxKind; t: string; route: string; read?: boolean }

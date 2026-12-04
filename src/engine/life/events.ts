@@ -148,7 +148,7 @@ export const EVENTS: EvDef[] = [
     { l: '断る', fx: { text: '起業の誘いは断った' } },
   ], big: true, cat: 'お金' },
   { id: 'intern', t: 'インターンシップ', b: '夏休みに企業のインターンシップに参加できることになった。', w: 12, a: [19, 22], cond: (c) => c.stage === 'univ', once: true, fx: { s: { drive: 3, comm: 2 }, skill: [['office', 30], ['comm', 20]], flag: 'intern' }, cat: '仕事' },
-  { id: 'license', t: '運転免許', b: '運転免許を取るなら、時間のある今のうち。費用は30万円。', w: 14, a: [18, 26], once: true, opts: [
+  { id: 'license', t: '運転免許', b: '運転免許を取るなら、時間のある今のうち。費用は30万円。', w: 14, a: [18, 26], once: true, cond: (c) => c.st.flags.license === undefined, opts: [
     { l: '取りに行く', need: 300_000, fx: { cash: -300_000, s: { drive: 2, happy: 2 }, flag: 'license', text: '運転免許を取った' } },
     { l: 'いまは取らない', fx: {} },
   ], cat: '資格' },
@@ -369,7 +369,7 @@ export const EVENTS: EvDef[] = [
   { id: 'old_friend_loss', t: '旧友の訃報', b: '若いころからの友人が亡くなったと知らせが届いた。', w: 6, a: [65, 105], cd: 40, fx: { s: { happy: -5, mental: 1 } }, cat: '老後' },
   { id: 'grandkid_gift', t: '孫へのお年玉', b: '孫たちが遊びに来る。', w: 10, a: [55, 100], cond: (c) => c.st.people.some((p) => p.rel === 'child' && (p.grand ?? 0) > 0) && c.month === 9, cd: 11, opts: [{ l: '奮発する', need: 30_000, fx: { cash: -30_000, s: { happy: 6 }, text: '孫たちにお年玉をあげた。にぎやかな正月だった' } }, { l: '気持ちだけ', need: 5_000, fx: { cash: -5_000, s: { happy: 3 } } }], cat: '老後' },
   { id: 'downsizing', t: '身の回りの整理', b: '使わない物が増えた。そろそろ片づけどきかもしれない。', w: 6, a: [62, 95], once: true, opts: [{ l: '思い切って整理する', fx: { cash: 80_000, s: { stress: -5, happy: 2 }, text: '家の中を整理して、身軽になった' } }, { l: 'まだ早い', fx: {} }], cat: '老後' },
-  { id: 'license_return', t: '運転免許の返納', b: '最近、運転に自信がなくなってきた。', w: 8, a: [72, 95], cond: (c) => !!c.st.flags.license, once: true, opts: [{ l: '返納する', fx: { s: { stress: -3 }, text: '運転免許を返納した' } }, { l: 'まだ乗る', fx: { s: { stress: 2 } } }], cat: '老後' },
+  { id: 'license_return', t: '運転免許の返納', b: '最近、運転に自信がなくなってきた。', w: 8, a: [72, 95], cond: (c) => !c.st.flags.license === undefined, once: true, opts: [{ l: '返納する', fx: { s: { stress: -3 }, text: '運転免許を返納した' } }, { l: 'まだ乗る', fx: { s: { stress: 2 } } }], cat: '老後' },
   { id: 'memory', t: '物忘れ', b: '鍵をどこに置いたか、思い出せないことが増えた。', w: 7, a: [75, 110], cd: 40, fx: { s: { intel: -1.5, stress: 2 } }, cat: '老後' },
   { id: 'life_review', t: '人生を振り返る', b: '古いアルバムを開いた。いろいろなことがあった。', w: 6, a: [70, 110], cd: 60, fx: { s: { happy: 3, mental: 1 } }, cat: '老後' },
   { id: 'teach_young', t: '若い人に教える', b: '地域の子どもたちに、昔の遊びや仕事の話を教えてほしいと頼まれた。', w: 5, a: [62, 90], cd: 50, opts: [{ l: '引き受ける', fx: { s: { happy: 5, comm: 1.5 }, flag: 'volunteer', text: '地域の子どもたちに、自分の経験を伝えた' } }, { l: '遠慮する', fx: {} }], cat: '老後' },

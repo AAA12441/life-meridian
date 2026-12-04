@@ -685,6 +685,7 @@ export class EstateSim implements Extension {
 
   buy(id: number, loan?: LoanOpts): Result {
     const st = this.st, h = this.h;
+    { const b = h.block?.('estate'); if (b) return { ok: false, error: b }; }
     const p = st.market.find((x) => x.id === id);
     if (!p) return { ok: false, error: 'この物件はすでに売れたか、掲載が終了しています' };
     if (st.owned.length >= MAX_OWNED) return { ok: false, error: `保有できる物件は${MAX_OWNED}件までです` };

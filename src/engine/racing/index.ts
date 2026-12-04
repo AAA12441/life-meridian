@@ -714,6 +714,7 @@ export class RacingSim implements Extension {
   }
 
   buy(items: BuyItem[]): { ok: boolean; error?: string; tickets: Ticket[] } {
+    { const b = this.h.block?.('gamble'); if (b) return { ok: false, error: b, tickets: [] }; }
     const qs = items.map((it) => this.quote(it));
     const bad = qs.findIndex((q) => q.error);
     if (bad >= 0) return { ok: false, error: qs[bad].error, tickets: [] };

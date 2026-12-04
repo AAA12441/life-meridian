@@ -23,6 +23,8 @@ export interface ExtHost {
   earn(amount: number, cat: LedgerCat, label: string): void;
   /** 画面のトースト通知 */
   notify(text: string, tone?: Tone): void;
+  /** 年齢などで解放されていない機能なら、その理由（人生シミュレーション。なければ null） */
+  block?(feature: string): string | null;
   /** 経済ニュースを追加（kind は 'macro' | 'sector' | 'world' など既存の種類） */
   news(n: Omit<NewsItem, 'id' | 'tick' | 'day'>): void;
   /** 状態が変わったことを画面に知らせる（保存も予約される） */

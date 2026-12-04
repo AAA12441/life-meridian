@@ -1,6 +1,6 @@
 // 人生タブ（能力・家族・学校・暮らし・年表・記録）と、活動・その他のまとめページ
 import { useState } from 'preact/hooks';
-import { Rocket } from 'lucide-preact';
+import { Bell, Compass, Rocket } from 'lucide-preact';
 import { Activity, Award, BookOpen, BriefcaseBusiness, CalendarDays, Cog, Dices, Flag, Globe, GraduationCap, HeartPulse, Home as HomeIcon, Lock, Moon, Newspaper, PiggyBank, ScrollText, Sparkles, Sun, Ticket, Trophy, User, Users, Wallet } from 'lucide-preact';
 import { gameDate } from '../../../engine/calendar';
 import { DEGREE_LEVEL_NAME } from '../../../engine/career/jobs';
@@ -14,13 +14,15 @@ import { Avatar, Bar, man } from './parts';
 import { Death } from './Home';
 import { Friends, Kids, Love, MeetSection, Tree } from './Relations';
 import { HouseSection, SlotSection } from './Wealth';
+import { Roadmap } from './Features';
+import { LicenseSection, WillSection } from './extras';
 
 declare const __APP_VERSION__: string;
 declare const __BUILT_AT__: string;
 
 const TABS = [
   { path: '/life', label: '能力' }, { path: '/life/family', label: '家族' }, { path: '/life/school', label: '学校・進路' },
-  { path: '/life/living', label: '暮らし・家計' }, { path: '/life/timeline', label: '年表' }, { path: '/life/records', label: '過去の人生' },
+  { path: '/life/living', label: '暮らし・家計' }, { path: '/life/roadmap', label: 'ロードマップ' }, { path: '/life/timeline', label: '年表' }, { path: '/life/records', label: '過去の人生' },
 ];
 const say = (e: string | null, okMsg?: string) => { if (e) toast(e, 'neg'); else if (okMsg) toast(okMsg, 'pos'); };
 
@@ -193,7 +195,8 @@ function Living() {
           </div>
         </>
       )}
-      <HouseSection />
+      {life.unlocked('home') && <HouseSection />}
+      <WillSection />
       <section class="lf-card">
         <h2><PiggyBank />生涯のお金</h2>
         <dl class="lf-dl">
@@ -259,7 +262,7 @@ export function LifeApp({ path }: { path: string }) {
   return (
     <div class="lf">
       <nav class="lf-tabs" aria-label="人生">{TABS.map((t) => <a href={hrefOf(t.path)} class={cls(path === t.path && 'on')} aria-current={path === t.path ? 'page' : undefined}>{t.label}</a>)}</nav>
-      {path === '/life/family' ? <Family /> : path === '/life/school' ? <School /> : path === '/life/living' ? <Living /> : path === '/life/timeline' ? <Timeline /> : path === '/life/records' ? <Records /> : <Profile />}
+      {path === '/life/family' ? <Family /> : path === '/life/school' ? <School /> : path === '/life/living' ? <Living /> : path === '/life/timeline' ? <Timeline /> : path === '/life/records' ? <Records /> : path === '/life/roadmap' ? <Roadmap /> : <Profile />}
     </div>
   );
 }
@@ -289,7 +292,8 @@ export function ActHub() {
         )}
         {FOCUS_MAP[L.focus] && life.age >= 3 && <p class="lf-hint">働きすぎ・勉強しすぎはストレスになり、健康と幸福度を下げます。ときどき休むのも大事です。</p>}
       </section>
-      <MeetSection />
+      {life.unlocked('marriage') && <MeetSection />}
+      <LicenseSection />
       <section class="lf-card">
         <h2><HeartPulse />余暇・健康（各1か月に1回）</h2>
         <div class="lf-rows">
@@ -298,7 +302,8 @@ export function ActHub() {
       </section>
       <section class="lf-card">
         <h2><Activity />仕事・学び・娯楽</h2>
-        <div class="lf-tiles">{links.map((it) => { const lock = life.lock(it.path); return <a class={cls('lf-tile', lock && 'locked')} href={hrefOf(it.path)}>{lock ? <Lock /> : <it.icon />}<div><b>{it.label}</b><span>{lock ? lock.replace(/（いま.*?）/, '') : it.sub}</span></div></a>; })}</div>
+        <div class="lf-tiles">{links.filter((it) => !life.lock(it.path)).map((it) => <a class="lf-tile" href={hrefOf(it.path)}><it.icon /><div><b>{it.label}</b><span>{it.sub}</span></div></a>)}</div>
+        {links.some((it) => life.lock(it.path)) && <p class="lf-note" style={{ marginTop: 8 }}>ほかの活動は、年齢や条件を満たすと解放されます（<a class="link" href={hrefOf('/life/roadmap')}>人生ロードマップ</a>）。</p>}
         <p class="lf-note" style={{ marginTop: 8 }}>カジノ・競馬・宝くじは、ゲーム内の架空のお金だけを使います。現実のお金への換金や課金はありません。</p>
       </section>
     </div>
@@ -318,6 +323,8 @@ export function MoreHub() {
     { path: '/life/timeline', label: '人生の年表', sub: 'これまでの出来事', icon: ScrollText },
     { path: '/life/records', label: '過去の人生', sub: `${legacy.value.length}回の記録`, icon: Users },
     { path: '/settings', label: '設定・セーブ', sub: '書き出し・読み込み・初期化', icon: Cog },
+    { path: '/inbox', label: '通知センター', sub: `未読 ${game.life.unread()}件`, icon: Bell },
+    { path: '/life/roadmap', label: '人生ロードマップ', sub: 'これから解放される機能', icon: Compass },
   ];
   return (
     <div class="lf">
@@ -326,7 +333,7 @@ export function MoreHub() {
       <SlotSection />
       <section class="lf-card">
         <h2>{light ? <Sun /> : <Moon />}表示</h2>
-        <div class="lf-rowbtn"><div><b>{light ? 'ライトモード' : 'ダークモード'}</b><div class="d">ライトモードは試験的です。カジノ・競馬・チャートなど一部の画面は暗い配色のままです</div></div><button class="btn" onClick={flip}>{light ? 'ダークにする' : 'ライトにする'}</button></div>
+        <div class="lf-rowbtn"><div><b>{light ? '明るい配色' : '暗い配色'}</b><div class="d">{light ? '標準の配色です。カジノ・競馬・宝くじは夜の街なので暗い配色で表示します' : '目にやさしい暗い配色。夜に遊ぶときに'}</div></div><button class="btn" onClick={flip}>{light ? '暗い配色にする' : '明るい配色にする'}</button></div>
       </section>
       <p class="lf-note" style={{ textAlign: 'center' }}>MERIDIAN LIFE v{__APP_VERSION__}（{__BUILT_AT__}）・ゲーム内のお金はすべて架空です</p>
     </div>

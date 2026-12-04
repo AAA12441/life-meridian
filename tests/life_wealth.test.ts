@@ -118,8 +118,9 @@ describe('定期預金・暗号資産・非課税枠', () => {
     expect(b.coinCost).toBe(500_000);
     expect(g.life.sellCoin(1)).toBeNull();
     expect(b.coin).toBe(0);
-    g.s.life!.born = g.day - 15 * 240;
-    expect(g.life.buyCoin(10_000)).toBeTruthy();
+    // 15歳の人生では買えない（一度解放した機能は戻らないので、別の人生で確かめる）
+    const kid = adult(19, 2_000_000); kid.s.life!.born = kid.day - 15 * 240; kid.s.life!.unlocked = {}; kid.life.checkFeatures(true);
+    expect(kid.life.buyCoin(10_000)).toBeTruthy();
   });
   test('非課税枠：年間と生涯の上限まで。税の記録のうち、枠の割合ぶんが戻る', () => {
     const g = adult(10, 50_000_000);

@@ -16,9 +16,16 @@ import {
   UNIV_MAP, UNIV_TIERS, BIZ_MAP, BIZ_NAME_PARTS, HOME_RULES, HOUSE_MAP, NISA, KID_COST, KID_FEES, KID_PAY, MEET_WAYS, SPOUSE_JOBS, WEDDINGS, classIndex, classOfIncome, majorsFor, stageOf, type ClassId, type StatId,
 } from './data';
 import { EVENTS, EVENT_MAP, type Ctx, type EvDef, type Fx } from './events';
-import type { Bank, BirthOpts, DeathInfo, Education, Household, Kid, LifeLog, LifeMode, LifeState, Pending, Person, Tone } from './types';
+import { FEATURES, FEAT_MAP, ROUTE_FEAT, type FeatCtx } from './features';
+import type { Bank, BirthOpts, DeathInfo, Education, Household, InboxKind, Kid, LifeLog, LifeMode, LifeState, Pending, Person, Tone } from './types';
 
 export const LIFE_VERSION = 1;
+/** 人生の記録の分類 → 通知センターの種類と、移動先の画面 */
+const INBOX_OF: Record<string, [InboxKind, string]> = {
+  学校: ['school', '/life/school'], 受験: ['school', '/life/school'], 進路: ['school', '/life/school'], 仕事: ['job', '/career'], 結婚: ['family', '/life/family'], 恋愛: ['family', '/life/family'],
+  子育て: ['family', '/life/family'], 家族: ['family', '/life/family'], 人脈: ['family', '/life/family'], 節目: ['birthday', '/life'], お金: ['money', '/life/living'], 暮らし: ['life', '/life/living'],
+  起業: ['biz', '/biz'], 健康: ['health', '/life'], 世代交代: ['family', '/life/family'], 相続: ['money', '/life/living'], 資格: ['cert', '/learn/certs'], 誕生: ['birthday', '/life'], 最期: ['life', '/'],
+};
 const YEAR = 240, MONTH = 20;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const R = Math.round;
@@ -127,6 +134,9 @@ export class LifeSim implements Extension {
     // 旧データの補完（足りない項目だけ追加）
     st.queue ??= []; st.flags ??= {}; st.evLast ??= {}; st.leisure ??= {}; st.log ??= [];
     this.r = new SeededRng(st.rs);
+    st.inbox ??= []; st.featSeen ??= {}; st.newFeats ??= [];
+    // 旧セーブ（機能解放の前）：いま使える機能は、通知を出さずに解放済みにする
+    if (!st.unlocked && st.inited && !st.dormant) { st.unlocked = {}; this.checkFeatures(true); }
   }
   /** 新しい人生の開始時に1回だけ：仕事のスキルを0から始める・生活費は人生側で管理する */
   init() {
@@ -136,6 +146,7 @@ export class LifeSim implements Extension {
     for (const id of SKILL_IDS) c.xp[id] = 0;
     c.livingOn = false; c.sched.self = null; c.casual = false; c.life.stress = 15; c.life.fatigue = 10;
     st.inited = true;
+    this.checkFeatures(true);
   }
   get st(): LifeState { return this.h.s.life!; }
   get day() { return this.h.day; }
@@ -190,18 +201,10 @@ export class LifeSim implements Extension {
   }
   /** 機能の年齢制限。使えないときは理由を返す */
   lock(route: string): string | null {
-    const a = this.age, p = '/' + (route.split('/')[1] ?? '');
+    const p = '/' + (route.split('/')[1] ?? '');
     if (this.st.dead || this.st.dormant) return null;
-    if (['/market', '/stock', '/portfolio', '/bonds', '/dividend', '/sectors'].includes(p) && a < RULES.ADULT) return `証券口座は${RULES.ADULT}歳から開設できます（いま${a}歳）`;
-    if ((p === '/funds' || p === '/fund') && a < RULES.FUND_AGE) return `投資信託の積立は${RULES.FUND_AGE}歳から（未成年口座・親の同意）できます（いま${a}歳）`;
-    if (p === '/estate' && a < RULES.ADULT) return `不動産の契約は${RULES.ADULT}歳からできます（いま${a}歳）`;
-    if (p === '/advisor' && a < RULES.ADULT) return `アドバイザーとの契約は${RULES.ADULT}歳からできます（いま${a}歳）`;
-    if (['/casino', '/racing', '/lottery'].includes(p) && a < RULES.GAMBLE_AGE) return `カジノ・競馬・宝くじは${RULES.GAMBLE_AGE}歳から遊べます（いま${a}歳）`;
-    if (p === '/career' && a < RULES.WORK_AGE) return `働けるのは${RULES.WORK_AGE}歳（中学卒業）からです（いま${a}歳）`;
-    if (p === '/bank' && a < 12) return `定期預金は12歳から使えます（いま${a}歳）`;
-    if (p === '/biz' && a < RULES.ADULT) return `起業は${RULES.ADULT}歳からできます（いま${a}歳）`;
-    if (p === '/learn' && a < 12) return `講座・資格の学習は12歳からできます（いま${a}歳）`;
-    return null;
+    const f = ROUTE_FEAT[p];
+    return f ? this.featBlock(f) : null;
   }
 
   // ===== 記録 =====
@@ -210,7 +213,11 @@ export class LifeSim implements Extension {
     st.log.unshift({ d: this.day, age: this.ageAt(this.day), t, tone, big: big || undefined, cat });
     // 重要な出来事は残し、細かい出来事は古い順に間引く
     if (st.log.length > 400) { let i = st.log.length - 1; while (i > 150 && st.log[i].big) i--; st.log.splice(i, 1); }
-    if (big) { this.halt(t); this.h.notify(t, tone); }
+    if (big) {
+      this.halt(t); this.h.notify(t, tone);
+      const k = cat ? INBOX_OF[cat] : undefined;
+      if (k) this.inbox(k[0], t, k[1]);
+    }
   }
   halt(reason: string) { this.st.halt ??= reason; }
   private ask(p: Omit<Pending, 'd'>) {
@@ -962,6 +969,7 @@ export class LifeSim implements Extension {
     st.dead = info; st.pending = null; st.queue = [];
     st.log.unshift({ d, age, t: `${age}歳で生涯を閉じた（${cause}）`, tone: 'neu', big: true, cat: '最期' });
     this.halt('人生の幕が下りた');
+    (st.unlocked ??= {}).legacy = d;
     this.h.notify(`${this.name}は${age}歳で生涯を閉じました`, 'neu');
   }
 
@@ -1054,6 +1062,157 @@ export class LifeSim implements Extension {
     } else if (!left.length && st.home === 'parents') { st.home = 'apart'; this.log('実家を引き払い、賃貸アパートに移った', 'neu', false, '暮らし'); }
   }
 
+  // ===== 機能の解放 =====
+  featCtx(): FeatCtx {
+    const st = this.st, c = this.car();
+    return {
+      age: this.age, edu: st.edu.stage, grade: st.edu.grade, job: !!c.st.job,
+      everFull: (!!c.st.job && c.st.job.type !== 'part' && !c.st.job.intern) || c.st.history.some((h) => JOB_MAP[h.job]?.type !== 'part'),
+      cash: this.h.s.cash, net: this.h.netWorth(), married: !!this.spouse(), everMarried: st.people.some((p) => p.married !== undefined), kids: this.children().length,
+      fi: this.car().fiRatio().ratio, pension: !!st.pensionOn, indep: st.indep, dead: !!st.dead, idx: this.idx(),
+    };
+  }
+  /** 解放済みか（解放した日が0日目でも解放済み。値の有無で判定する） */
+  unlocked(id: string) { return this.st.unlocked?.[id] !== undefined; }
+  /** 条件を満たした機能を解放する。silent なら通知しない（読み込み時・世代交代時） */
+  checkFeatures(silent = false) {
+    const st = this.st;
+    if (st.dormant) return;
+    st.unlocked ??= {};
+    this.ctxCache = null;
+    const ctx = this.featCtx(), fresh: string[] = [];
+    for (const f of FEATURES) {
+      if (st.unlocked[f.id] !== undefined) continue;
+      if (!f.ok(ctx)) continue;
+      st.unlocked[f.id] = this.day;
+      if (silent || f.id === 'legacy') { (st.featSeen ??= {})[f.id] = 1; continue; }
+      fresh.push(f.id);
+    }
+    if (!fresh.length) return;
+    st.newFeats = [...(st.newFeats ?? []), ...fresh];
+    const bd = ((this.day - st.born) % YEAR + YEAR) % YEAR === 0;
+    st.newFeatTitle = bd ? `${this.age}歳になりました！新しい人生の選択肢が解放されました` : '新しい機能が解放されました';
+    for (const id of fresh) this.inbox('unlock', `「${FEAT_MAP[id].name}」が解放された（${FEAT_MAP[id].cond}）`, FEAT_MAP[id].route);
+    this.halt(`新しい機能：${fresh.map((id) => FEAT_MAP[id].name).join('・')}`);
+  }
+  /** 解放の通知を閉じる（確認済みにする） */
+  ackFeatures() { this.st.newFeats = []; this.st.newFeatTitle = undefined; this.h.changed(); }
+  /** 画面を開いたら、その画面の機能の NEW マークを消す */
+  visit(route: string) {
+    const st = this.st;
+    if (!st.unlocked) return;
+    let hit = false;
+    for (const f of FEATURES) if (st.unlocked[f.id] !== undefined && !st.featSeen?.[f.id] && (route === f.route || (f.route !== '/' && route.startsWith(f.route + '/')))) { (st.featSeen ??= {})[f.id] = 1; hit = true; }
+    if (hit) this.h.changed();
+  }
+  isNew(id: string) { return this.unlocked(id) && !this.st.featSeen?.[id]; }
+  /** 年齢制限のある機能を使えるか（エンジンの入口から呼ぶ）。使えなければ理由 */
+  featBlock(id: string): string | null {
+    const st = this.st;
+    if (st.dormant) return null;
+    if (st.dead) return '人生は幕を閉じました';
+    const f = FEAT_MAP[id];
+    if (!f || this.unlocked(id)) return null;
+    // 日ごとの判定の前でも、いま条件を満たしていれば、その場で解放する（通知も出す）
+    if (f.ok(this.cachedCtx())) { this.checkFeatures(); if (this.unlocked(id)) return null; }
+    return `${f.name}は「${f.cond}」で解放されます（いま${this.age}歳）`;
+  }
+  /** 判定用の状況は、同じ時刻の間は使い回す（画面の描画のたびに純資産などを計算し直さない） */
+  private ctxCache: { key: string; ctx: FeatCtx } | null = null;
+  private cachedCtx(): FeatCtx {
+    const s = this.h.s, st = this.st, c = this.car().st;
+    // 時刻・現金・誕生日・学校・独立・家族の人数・勤務先が同じなら、同じ判定になる
+    const key = `${s.tick}|${s.cash}|${st.born}|${st.edu.stage}${st.edu.grade}|${st.indep}|${st.people.length}|${c.job?.start ?? -1}|${c.history.length}|${st.pensionOn}`;
+    if (this.ctxCache?.key === key) return this.ctxCache.ctx;
+    const ctx = this.featCtx();
+    this.ctxCache = { key, ctx };
+    return ctx;
+  }
+
+  // ===== 通知センター =====
+  inbox(kind: InboxKind, t: string, route: string) {
+    const st = this.st;
+    if (st.dormant) return;
+    const list = (st.inbox ??= []);
+    list.unshift({ id: st.nextId++, d: this.day, age: this.age, kind, t, route });
+    if (list.length > 200) { let i = list.length - 1; while (i > 100 && !list[i].read) i--; list.splice(i, 1); }
+  }
+  unread() { return (this.st.inbox ?? []).filter((x) => !x.read).length; }
+  readInbox(id?: number) { for (const x of this.st.inbox ?? []) if (id === undefined || x.id === id) x.read = true; this.h.changed(); }
+  /** 仕事の記録（昇進・資格・入社）を通知センターへ */
+  private careerInbox() {
+    const st = this.st, log = this.car().st.log ?? [];
+    const last = st.careerSeen ?? this.day - 1;
+    for (const e of [...log].reverse()) {
+      if (e.d <= last) continue;
+      if (/昇進|昇格/.test(e.t)) this.inbox('promo', e.t, '/career/work');
+      else if (/合格|取得/.test(e.t)) this.inbox('cert', e.t, '/learn/certs');
+      else if (/入社/.test(e.t) && !(st.inbox ?? []).some((x) => x.kind === 'job' && x.d === this.day)) this.inbox('job', e.t, '/career/work');
+    }
+    st.careerSeen = Math.max(last, ...log.map((e) => e.d));
+  }
+
+  // ===== 次の重要イベント（ホームに表示） =====
+  nextEvents(): { label: string; days: number; route: string; icon: string }[] {
+    const st = this.st, d = this.day, out: { label: string; days: number; route: string; icon: string }[] = [];
+    if (st.dead) return out;
+    const toBd = ((st.born - d) % YEAR + YEAR) % YEAR || YEAR;
+    out.push({ label: `${this.age + 1}歳の誕生日`, days: toBd, route: '/life', icon: 'Cake' });
+    const toApril = YEAR - (((d % YEAR) + YEAR) % YEAR) || YEAR;
+    const aprilAge = this.ageAt(d + toApril), e = st.edu;
+    const sch = e.stage === 'none' && aprilAge >= 3 ? '幼稚園・保育園に入園' : e.stage === 'pre' && aprilAge >= 6 ? '小学校に入学' : e.stage === 'elem' ? (e.grade >= 6 ? '中学校に入学' : `小学${e.grade + 1}年生に進級`)
+      : e.stage === 'jhs' ? (e.grade >= 3 ? '中学校を卒業' : `中学${e.grade + 1}年生に進級`) : e.stage === 'hs' ? (e.grade >= 3 ? '高校を卒業' : `高校${e.grade + 1}年生に進級`)
+      : e.stage === 'univ' ? (e.grade >= (e.years ?? 4) ? '卒業' : `${e.grade + 1}年生に進級`) : '';
+    if (sch) out.push({ label: sch, days: toApril, route: '/life/school', icon: 'School' });
+    const toFeb = (200 - (((d % YEAR) + YEAR) % YEAR) + YEAR) % YEAR || YEAR;
+    if ((e.stage === 'elem' && e.grade === 6 && e.jhsExam) || (e.stage === 'jhs' && e.grade === 3 && e.target !== 'work') || ((e.stage === 'hs' && e.grade === 3) || e.stage === 'ronin') && e.target && UNIV_MAP[e.target]) out.push({ label: '入試', days: toFeb, route: '/life/school', icon: 'PenLine' });
+    if (st.preg !== undefined) out.push({ label: '出産予定', days: Math.max(0, st.preg - d), route: '/life/family', icon: 'Baby' });
+    if (!st.pensionOn && this.age < RULES.PENSION_AGE && this.age >= 50) out.push({ label: '年金の受給開始', days: (st.born + RULES.PENSION_AGE * YEAR) - d, route: '/life/living', icon: 'Landmark' });
+    const o = st.own; if (o && o.loan > 0 && o.left <= 24) out.push({ label: '住宅ローンの完済', days: o.left * MONTH, route: '/life/living', icon: 'KeyRound' });
+    const c = this.car();
+    const ex = c.st.exams[0]; if (ex && ex.day >= d) out.push({ label: '資格試験', days: ex.day - d, route: '/learn/certs', icon: 'Award' });
+    if (c.st.job) { const nextPay = c.nextPayday(); out.push({ label: '給料日', days: Math.max(0, nextPay - d), route: '/career/pay', icon: 'Banknote' }); }
+    // 次に解放される機能（年齢が条件のもの）
+    const next = FEATURES.filter((f) => !this.unlocked(f.id) && f.age > this.age).sort((x, y) => x.age - y.age)[0];
+    if (next && next.age - this.age <= 3) out.push({ label: `「${next.name}」が解放（${next.cond}）`, days: Math.max(0, st.born + next.age * YEAR - d), route: '/life/roadmap', icon: 'Unlock' });
+    return out.sort((x, y) => x.days - y.days).slice(0, 4);
+  }
+
+  // ===== 免許・遺言 =====
+  licenseBlock(kind: 'moped' | 'license'): string | null {
+    const st = this.st, f = kind === 'moped' ? 'moped' : 'carlicense';
+    if (st.flags[kind] !== undefined) return '取得済み'; // 0日目に取った場合も取得済み
+    const b = this.featBlock(f); if (b) return b;
+    const cost = R((kind === 'moped' ? 10_000 : 300_000) * this.idx());
+    if (this.h.s.cash < cost) return `費用（${cost.toLocaleString()}円）が足りません`;
+    return null;
+  }
+  getLicense(kind: 'moped' | 'license'): string | null {
+    const b = this.licenseBlock(kind); if (b) return b;
+    const cost = R((kind === 'moped' ? 10_000 : 300_000) * this.idx());
+    this.h.pay(cost, 'other', kind === 'moped' ? '原付免許の取得' : '自動車免許の取得（教習所）');
+    this.st.flags[kind] = this.day; this.bump('drive', 2); this.bump('happy', 2);
+    this.log(kind === 'moped' ? '原付免許を取った' : '自動車の運転免許を取った', 'pos', false, '資格');
+    this.h.changed(); return null;
+  }
+  willBlock(): string | null {
+    const b = this.featBlock('will'); if (b) return b;
+    if (!this.children().some((k) => k.alive)) return '遺言で指定できる子どもがいません';
+    if (this.h.s.cash < R(50_000 * this.idx())) return '作成費用（5万円）が足りません';
+    return null;
+  }
+  /** 遺言書を作る：指定した子どもに多く残す（ほかの子どもには法定の取り分の半分＝遺留分を残す） */
+  makeWill(childId: number | null): string | null {
+    const st = this.st;
+    if (childId === null) { if (st.will == null) return '取り消す遺言がありません'; st.will = null; this.log('遺言書を取り消した', 'neu', false, '相続'); this.h.changed(); return null; }
+    const b = this.willBlock(); if (b) return b;
+    const ch = this.children().find((k) => k.id === childId && k.alive); if (!ch) return '指定できない子どもです';
+    if (st.will !== childId) this.h.pay(R(50_000 * this.idx()), 'other', '遺言書の作成（公正証書）');
+    st.will = childId; st.flags.will = this.day;
+    this.log(`遺言書を作った（${ch.name.split(' ')[1]}に多くの財産を残す）`, 'neu', true, '相続');
+    this.h.changed(); return null;
+  }
+
   // ===== 人間関係：友人・恋愛・結婚・子育て =====
   partner() { return this.st.people.find((p) => p.rel === 'partner' && p.alive); }
   spouse() { return this.st.people.find((p) => p.rel === 'spouse' && p.alive); }
@@ -1085,6 +1244,7 @@ export class LifeSim implements Extension {
     const st = this.st, w = MEET_WAYS.find((x) => x.id === id);
     if (!w) return '';
     if (this.age < w.from) return `${w.from}歳から`;
+    if (w.from >= 18) { const b = this.featBlock('marriage'); if (b) return b; }
     if (this.partner() || this.spouse()) return 'すでに相手がいる';
     if (st.leisure.seek === Math.floor(this.day / MONTH)) return '今月は済み';
     if (this.h.s.cash < R(w.cost * this.idx())) return 'お金が足りない';
@@ -1390,7 +1550,10 @@ export class LifeSim implements Extension {
     // ほかの相続人の取り分と税は現金から支払う（現金で払いきれない株式・不動産などは、そのままこの子が引き継ぐ）
     const estate = Math.max(0, this.h.netWorth());
     const heirsN = kids.length + (sp ? 1 : 0);
-    const f = (sp ? 0.5 : 1) / kids.length;
+    // 子どもの取り分：遺言がなければ等分。遺言で指定した子どもがいれば、ほかの子どもは法定の取り分の半分（遺留分）
+    const kidsPart = sp ? 0.5 : 1, legal = kidsPart / kids.length;
+    const willed = old.will != null && kids.some((k) => k.id === old.will) ? old.will : null;
+    const f = willed === null || kids.length === 1 ? legal : ch.id === willed ? kidsPart - (kids.length - 1) * legal / 2 : legal / 2;
     const taxable = Math.max(0, estate - (RULES.INHERIT_BASE + RULES.INHERIT_PER * heirsN) * idx);
     const tax = taxable * f * RULES.INHERIT_TAX;
     const out = Math.min(Math.max(0, Math.floor(this.h.s.cash)), R(estate * (1 - f) + tax));
@@ -1452,6 +1615,8 @@ export class LifeSim implements Extension {
     L.log.unshift({ d, age, t: `${old.surname} ${old.given}（${old.dead.age}歳で他界）の子、${L.given}として人生を引き継いだ（${L.gen}代目・${age}歳）。引き継いだ純資産は${R(got).toLocaleString()}円${out > 0 ? `（ほかの相続人の取り分と相続税 ${out.toLocaleString()}円を支払い済み）` : ''}`, tone: 'gold', big: true, cat: '世代交代' });
     if (adult) { if (ch.income > 0) this.jobHunt(); else this.log('仕事を探そう（活動→仕事・キャリア）', 'neu', false, '仕事'); }
     L.halt = null; L.rs = this.r.s;
+    this.checkFeatures(true);
+    this.inbox('family', L.log[0].t, '/life/family');
     this.h.changed();
     return null;
   }
@@ -1460,6 +1625,7 @@ export class LifeSim implements Extension {
   bizBlock(typeId: string, capital: number, side: boolean): string | null {
     const st = this.st, t = BIZ_MAP[typeId], idx = this.idx();
     if (!t) return '';
+    { const b = this.featBlock('biz'); if (b) return b; }
     if (st.biz) return 'すでに会社を経営しています';
     if (this.age < RULES.ADULT) return `起業は${RULES.ADULT}歳から`;
     if (this.isStudent() && !t.side) return '在学中は、副業でできる事業だけ';
@@ -1593,7 +1759,9 @@ export class LifeSim implements Extension {
     const sp = this.spouse();
     const limit = R((income + (sp ? sp.income * this.idx() * 0.5 : 0)) * HOME_RULES.LOAN_MULT);
     let block: string | null = null;
-    if (!this.st.indep) block = '独立してから購入できます';
+    const fb = this.featBlock('home');
+    if (fb) block = fb;
+    else if (!this.st.indep) block = '独立してから購入できます';
     else if (this.st.own) block = 'すでに自宅を持っています（売却してから）';
     else if (this.age < RULES.ADULT) block = `${RULES.ADULT}歳から`;
     else if (loan > 0 && this.age >= 70) block = '70歳を過ぎるとローンは組めません';
@@ -1662,7 +1830,7 @@ export class LifeSim implements Extension {
   depositRate(years: number): number { return Math.max(0.02, Math.round((this.h.s.economy.rate * 0.6 + years * 0.06) * 100) / 100); }
   deposit(amount: number, years: number): string | null {
     const a = R(amount), b = this.bank();
-    if (this.age < 12) return '定期預金は12歳から';
+    { const b = this.featBlock('deposit'); if (b) return b; }
     if (!(a >= 10_000)) return '1万円以上から預けられます';
     if (b.dep.length >= 12) return '定期預金は12口まで';
     if (!this.h.pay(a, 'bond', `定期預金（${years}年）に預け入れ`)) return '現金が足りません';
@@ -1690,7 +1858,7 @@ export class LifeSim implements Extension {
   }
   buyCoin(yen: number): string | null {
     const b = this.bank(), a = R(yen);
-    if (this.age < RULES.ADULT) return `暗号資産は${RULES.ADULT}歳から`;
+    { const b = this.featBlock('nisa'); if (b) return b; }
     if (!(a >= 1000)) return '1,000円以上から買えます';
     if (!this.h.pay(a, 'other', '暗号資産の購入')) return '現金が足りません';
     const fee = a * 0.01; b.coin += (a - fee) / b.price; b.coinCost += a;
@@ -1750,6 +1918,7 @@ export class LifeSim implements Extension {
     // 誕生日
     if (((day - st.born) % YEAR + YEAR) % YEAR === 0) {
       const a = this.ageAt(day);
+      if (a > 0 && ![15, 18, 20, 60, 70, 77, 80, 88, 90, 99, 100].includes(a)) this.inbox('birthday', `${a}歳の誕生日を迎えた`, '/life');
       if (a === RULES.ADULT) this.log('18歳になった。成人として、証券口座の開設や契約が自分でできる', 'gold', true, '節目');
       else if (a === RULES.GAMBLE_AGE) this.log('20歳になった。年金の加入が始まり、カジノ・競馬・宝くじも解禁', 'gold', true, '節目');
       else if (a === RULES.FUND_AGE) this.log('15歳になった。アルバイトと、投資信託の積立（未成年口座）ができる', 'pos', true, '節目');
@@ -1762,6 +1931,7 @@ export class LifeSim implements Extension {
     if (day % YEAR === 0) { this.homeYear(); this.schoolYear(day); if (!st.dead) { this.familyYear(day); this.ownFamilyYear(day); } }
     this.bankDay(day);
     if (isMonthEnd(d)) this.month(d);
+    if (!st.dead) { this.checkFeatures(); if (day % 5 === 0 || isMonthEnd(d)) this.careerInbox(); }
     st.rs = this.r.s;
   }
   stepTick() {}

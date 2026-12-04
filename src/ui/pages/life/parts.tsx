@@ -5,44 +5,68 @@ import { gameDate } from '../../../engine/calendar';
 import { cls } from '../../format';
 import { advance, advanceBlock, advancing, autoPlay, game, haltNote, hrefOf, rev, stopAdvance, toast, toggleAuto } from '../../store';
 
-/** 年齢・性別に応じた人物の絵（SVG）。年齢の区切りで姿が変わる */
-export function Avatar({ age, sex, seed = 0, size, dead, grow }: { age: number; sex: 'm' | 'f'; seed?: number; size?: 'sm' | 'lg'; dead?: boolean; grow?: boolean }) {
-  const hue = (seed * 47) % 360;
-  const skin = ['#f3c9a5', '#eebd95', '#f6d3b3'][seed % 3];
-  const old = age >= 65, mid = age >= 40;
-  const hair = old ? '#c9cdd3' : mid && seed % 4 === 0 ? '#5b5f66' : ['#2a2320', '#3a2a1e', '#1c1c22'][seed % 3];
-  const band = age < 1 ? 'baby' : age < 3 ? 'toddler' : age < 6 ? 'kid' : age < 12 ? 'elem' : age < 18 ? 'teen' : age < 65 ? 'adult' : 'senior';
-  const cloth = band === 'baby' ? '#f4e9c8' : band === 'elem' ? `hsl(${hue} 55% 55%)` : band === 'teen' ? '#27344d' : band === 'adult' ? `hsl(${hue} 30% 32%)` : band === 'senior' ? '#6b6457' : `hsl(${hue} 60% 62%)`;
-  const hy = band === 'baby' ? 46 : band === 'toddler' ? 44 : band === 'kid' ? 40 : band === 'elem' ? 38 : 34; // 頭の中心
-  const hr = band === 'baby' ? 20 : band === 'toddler' ? 19 : band === 'kid' ? 18 : band === 'elem' ? 17 : 15;
-  const long = sex === 'f' && age >= 4;
+/** 年齢の段階（指示書の9段階）。学生か・働いているかで大学生／若手社会人を分ける */
+export type Band = 'baby' | 'toddler' | 'kid' | 'elem' | 'jhs' | 'hs' | 'univ' | 'young' | 'mid' | 'senior';
+export function bandOf(age: number, student = false, job = false): Band {
+  if (age < 1) return 'baby'; if (age < 3) return 'toddler'; if (age < 6) return 'kid'; if (age < 12) return 'elem'; if (age < 15) return 'jhs'; if (age < 18) return 'hs';
+  if (age < 23 && (student || !job)) return 'univ'; if (age < 40) return 'young'; if (age < 65) return 'mid'; return 'senior';
+}
+const BAND_BG: Record<Band, [string, string]> = {
+  baby: ['#fde9ef', '#fbd5e1'], toddler: ['#fff1d6', '#ffe1a8'], kid: ['#e4f6ee', '#c8eedd'], elem: ['#e3efff', '#c9defd'], jhs: ['#e8eaf7', '#d2d7f0'], hs: ['#e4f1fb', '#cde4f6'],
+  univ: ['#efe8fb', '#ddd0f5'], young: ['#e6f0fb', '#d0e1f5'], mid: ['#eef1f5', '#dae1ea'], senior: ['#f6efe4', '#ebdcc6'],
+};
+/** 年齢・性別に応じた人物の絵（SVG）。同じ画風で10段階に描き分ける */
+export function Avatar({ age, sex, seed = 0, size, dead, grow, student, job }: { age: number; sex: 'm' | 'f'; seed?: number; size?: 'sm' | 'lg'; dead?: boolean; grow?: boolean; student?: boolean; job?: boolean }) {
+  const band = bandOf(age, student, job);
+  const hue = ((seed * 47) % 360 + 360) % 360;
+  const skin = ['#f6d2b4', '#efc29d', '#f9dcc4'][((seed % 3) + 3) % 3];
+  const hair = band === 'senior' ? '#d5d8dd' : band === 'mid' && seed % 3 === 0 ? '#6b6f78' : ['#3a2c25', '#4a3324', '#25252c'][((seed % 3) + 3) % 3];
+  const [bg1, bg2] = BAND_BG[band];
+  const small = band === 'baby' || band === 'toddler' || band === 'kid';
+  const hy = band === 'baby' ? 50 : band === 'toddler' ? 47 : band === 'kid' ? 44 : band === 'elem' ? 41 : 38;
+  const hr = band === 'baby' ? 21 : band === 'toddler' ? 20 : band === 'kid' ? 19 : band === 'elem' ? 17.5 : 16;
+  const sh = hy + hr + 6; // 肩の高さ
+  const wide = !small && band !== 'elem';
+  const L = wide ? 16 : 24, Rr = wide ? 80 : 72;
+  const long = sex === 'f' && age >= 3 && band !== 'senior';
+  const cloth: Record<Band, string> = {
+    baby: '#fff7e0', toddler: `hsl(${hue} 70% 72%)`, kid: `hsl(${hue} 65% 64%)`, elem: `hsl(${hue} 60% 58%)`,
+    jhs: sex === 'm' ? '#273147' : '#2c3a5c', hs: sex === 'm' ? '#3b4a6b' : '#3b4a6b', univ: `hsl(${hue} 45% 55%)`, young: '#34425a', mid: '#4a4f5c', senior: `hsl(${(hue + 30) % 360} 22% 62%)`,
+  };
+  const body = cloth[band];
   return (
-    <svg class={cls('lf-avatar', size, grow && 'lf-grow')} viewBox="0 0 96 112" role="img" aria-label={`${age}歳の${sex === 'm' ? '男性' : '女性'}`} style={dead ? { filter: 'grayscale(1) brightness(0.7)' } : undefined}>
-      {/* からだ */}
-      {band === 'baby' ? (
-        <path d="M22 108 Q20 70 48 66 Q76 70 74 108 Z" fill={cloth} stroke="#d9cba0" stroke-width="1" />
-      ) : (
-        <path d={`M${band === 'adult' || band === 'senior' || band === 'teen' ? 18 : 26} 112 Q${band === 'adult' || band === 'senior' || band === 'teen' ? 18 : 26} ${hy + hr + 12} 48 ${hy + hr + 6} Q${band === 'adult' || band === 'senior' || band === 'teen' ? 78 : 70} ${hy + hr + 12} ${band === 'adult' || band === 'senior' || band === 'teen' ? 78 : 70} 112 Z`} fill={cloth} />
-      )}
-      {band === 'elem' && <><rect x="20" y={hy + hr + 12} width="7" height="34" rx="3" fill="#b3312c" /><rect x="69" y={hy + hr + 12} width="7" height="34" rx="3" fill="#b3312c" /></>}
-      {band === 'teen' && <path d={`M40 ${hy + hr + 8} L48 ${hy + hr + 22} L56 ${hy + hr + 8}`} fill="none" stroke={sex === 'f' ? '#c2374a' : '#e9edf3'} stroke-width="3" />}
-      {band === 'adult' && <><path d={`M40 ${hy + hr + 7} L48 ${hy + hr + 20} L56 ${hy + hr + 7} Z`} fill="#e9edf3" />{sex === 'm' && <path d={`M46.5 ${hy + hr + 12} L49.5 ${hy + hr + 12} L51 ${hy + hr + 30} L48 ${hy + hr + 34} L45 ${hy + hr + 30} Z`} fill={`hsl(${(hue + 180) % 360} 50% 45%)`} />}</>}
-      {band === 'senior' && <path d={`M40 ${hy + hr + 7} L48 ${hy + hr + 18} L56 ${hy + hr + 7}`} fill="none" stroke="#d8d2c4" stroke-width="3" />}
-      {/* 首・頭 */}
-      {band !== 'baby' && <rect x="43" y={hy + hr - 3} width="10" height="10" fill={skin} />}
-      {long && <path d={`M${48 - hr - 3} ${hy} Q${48 - hr - 5} ${hy + hr + 16} ${48 - hr + 4} ${hy + hr + 14} L${48 + hr - 4} ${hy + hr + 14} Q${48 + hr + 5} ${hy + hr + 16} ${48 + hr + 3} ${hy} Z`} fill={hair} />}
+    <svg class={cls('lf-avatar', size, grow && 'lf-grow')} viewBox="0 0 96 112" role="img" aria-label={`${age}歳の${sex === 'm' ? '男性' : '女性'}`} style={dead ? { filter: 'grayscale(1) opacity(0.75)' } : undefined}>
+      <defs><linearGradient id={`bg${band}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color={bg1} /><stop offset="1" stop-color={bg2} /></linearGradient></defs>
+      <rect x="0" y="0" width="96" height="112" fill={`url(#bg${band})`} />
+      {/* 体と服 */}
+      {band === 'baby'
+        ? <path d="M20 112 Q18 74 48 70 Q78 74 76 112 Z" fill={body} stroke="#f0dfae" stroke-width="1.2" />
+        : <path d={`M${L} 112 Q${L} ${sh + 6} 48 ${sh} Q${Rr} ${sh + 6} ${Rr} 112 Z`} fill={body} />}
+      {band === 'baby' && <path d="M34 82 Q48 90 62 82" fill="none" stroke="#f0c9d4" stroke-width="5" stroke-linecap="round" />}
+      {band === 'elem' && <><rect x="22" y={sh + 8} width="7" height="40" rx="3" fill="#d24a3c" /><rect x="67" y={sh + 8} width="7" height="40" rx="3" fill="#d24a3c" /></>}
+      {band === 'jhs' && (sex === 'm'
+        ? <><path d={`M44 ${sh} L48 ${sh + 40} L52 ${sh}`} fill="none" stroke="#1a2030" stroke-width="1.5" /><circle cx="48" cy={sh + 12} r="1.6" fill="#d9b25b" /><circle cx="48" cy={sh + 22} r="1.6" fill="#d9b25b" /></>
+        : <><path d={`M34 ${sh + 1} L48 ${sh + 16} L62 ${sh + 1}`} fill="#f4f6fa" /><path d={`M34 ${sh + 1} L48 ${sh + 16} L62 ${sh + 1}`} fill="none" stroke="#f4f6fa" stroke-width="3" /><path d={`M44 ${sh + 14} L48 ${sh + 22} L52 ${sh + 14} Z`} fill="#d64545" /></>)}
+      {band === 'hs' && <><path d={`M40 ${sh} L48 ${sh + 18} L56 ${sh} Z`} fill="#f4f6fa" /><path d={`M46 ${sh + 6} L50 ${sh + 6} L51 ${sh + 22} L48 ${sh + 26} L45 ${sh + 22} Z`} fill={sex === 'm' ? '#b33a3a' : '#2d6cb5'} /><path d={`M36 ${sh + 2} L44 ${sh + 30}`} stroke="#2a3754" stroke-width="2" /><path d={`M60 ${sh + 2} L52 ${sh + 30}`} stroke="#2a3754" stroke-width="2" /></>}
+      {band === 'univ' && <><path d={`M38 ${sh} Q48 ${sh + 10} 58 ${sh}`} fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="3" /><path d={`M44 ${sh + 8} L44 ${sh + 20} M52 ${sh + 8} L52 ${sh + 20}`} stroke="rgba(255,255,255,0.7)" stroke-width="1.4" /></>}
+      {(band === 'young' || band === 'mid') && <><path d={`M40 ${sh} L48 ${sh + 18} L56 ${sh} Z`} fill="#f5f7fb" />{sex === 'm' ? <path d={`M46.5 ${sh + 5} L49.5 ${sh + 5} L51 ${sh + 24} L48 ${sh + 28} L45 ${sh + 24} Z`} fill={`hsl(${(hue + 180) % 360} 55% 48%)`} /> : <circle cx="48" cy={sh + 9} r="2" fill="#e8c46a" />}</>}
+      {band === 'senior' && <path d={`M38 ${sh + 1} L48 ${sh + 14} L58 ${sh + 1}`} fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="3" />}
+      {/* 首・後ろ髪・頭 */}
+      {band !== 'baby' && <rect x="43.5" y={hy + hr - 4} width="9" height="10" fill={skin} />}
+      {long && <path d={`M${48 - hr - 3} ${hy} Q${48 - hr - 5} ${hy + hr + (band === 'kid' || band === 'elem' ? 8 : 16)} ${48 - hr + 4} ${hy + hr + (band === 'kid' || band === 'elem' ? 6 : 14)} L${48 + hr - 4} ${hy + hr + (band === 'kid' || band === 'elem' ? 6 : 14)} Q${48 + hr + 5} ${hy + hr + (band === 'kid' || band === 'elem' ? 8 : 16)} ${48 + hr + 3} ${hy} Z`} fill={hair} />}
       <circle cx="48" cy={hy} r={hr} fill={skin} />
-      {/* 髪 */}
-      {band === 'baby' ? <path d={`M40 ${hy - hr + 3} Q48 ${hy - hr - 5} 56 ${hy - hr + 3}`} fill="none" stroke={hair} stroke-width="3" stroke-linecap="round" />
-        : <path d={`M${48 - hr} ${hy - 1} Q${48 - hr} ${hy - hr - 4} 48 ${hy - hr - 2} Q${48 + hr} ${hy - hr - 4} ${48 + hr} ${hy - 1} Q${48 + hr - 6} ${hy - hr * 0.55} 48 ${hy - hr * 0.5} Q${48 - hr + 6} ${hy - hr * 0.55} ${48 - hr} ${hy - 1} Z`} fill={hair} />}
-      {old && sex === 'm' && <path d={`M${48 - hr + 4} ${hy - hr + 6} Q48 ${hy - hr + 1} ${48 + hr - 4} ${hy - hr + 6}`} fill={skin} />}
+      {/* 前髪 */}
+      {band === 'baby' ? <path d={`M42 ${hy - hr + 4} Q48 ${hy - hr - 4} 52 ${hy - hr + 4}`} fill="none" stroke={hair} stroke-width="3" stroke-linecap="round" />
+        : <path d={`M${48 - hr} ${hy - 1} Q${48 - hr} ${hy - hr - 4} 48 ${hy - hr - 2} Q${48 + hr} ${hy - hr - 4} ${48 + hr} ${hy - 1} Q${48 + hr - 6} ${hy - hr * 0.55} 48 ${hy - hr * 0.48} Q${48 - hr + 6} ${hy - hr * 0.55} ${48 - hr} ${hy - 1} Z`} fill={hair} />}
+      {band === 'senior' && sex === 'm' && <path d={`M${48 - hr + 4} ${hy - hr + 6} Q48 ${hy - hr + 1} ${48 + hr - 4} ${hy - hr + 6}`} fill={skin} />}
+      {sex === 'f' && (band === 'kid' || band === 'elem' || band === 'toddler') && <circle cx={48 + hr - 3} cy={hy - hr + 4} r="3.2" fill={`hsl(${(hue + 320) % 360} 75% 65%)`} />}
       {/* 顔 */}
-      <circle cx={48 - hr * 0.38} cy={hy + 1} r={band === 'baby' || band === 'toddler' ? 2.2 : 1.7} fill="#2a2320" />
-      <circle cx={48 + hr * 0.38} cy={hy + 1} r={band === 'baby' || band === 'toddler' ? 2.2 : 1.7} fill="#2a2320" />
-      <path d={`M${48 - 4} ${hy + hr * 0.45} Q48 ${hy + hr * 0.45 + (dead ? -2 : 3.5)} ${48 + 4} ${hy + hr * 0.45}`} fill="none" stroke="#a5523f" stroke-width="1.6" stroke-linecap="round" />
-      {(band === 'baby' || band === 'toddler' || band === 'kid') && <><circle cx={48 - hr * 0.62} cy={hy + hr * 0.3} r="3" fill="#f2a093" opacity="0.6" /><circle cx={48 + hr * 0.62} cy={hy + hr * 0.3} r="3" fill="#f2a093" opacity="0.6" /></>}
-      {old && <><path d={`M${48 - hr * 0.6} ${hy - 4} l5 -1`} stroke="#9a8672" stroke-width="1" /><path d={`M${48 + hr * 0.6} ${hy - 4} l-5 -1`} stroke="#9a8672" stroke-width="1" /></>}
-      {age >= 45 && seed % 2 === 0 && <><circle cx={48 - hr * 0.38} cy={hy + 1} r="4.6" fill="none" stroke="#3b4658" stroke-width="1.2" /><circle cx={48 + hr * 0.38} cy={hy + 1} r="4.6" fill="none" stroke="#3b4658" stroke-width="1.2" /><path d={`M${48 - hr * 0.38 + 4.6} ${hy + 1} L${48 + hr * 0.38 - 4.6} ${hy + 1}`} stroke="#3b4658" stroke-width="1.2" /></>}
+      <circle cx={48 - hr * 0.38} cy={hy + 1} r={small ? 2.3 : 1.8} fill="#2f2620" />
+      <circle cx={48 + hr * 0.38} cy={hy + 1} r={small ? 2.3 : 1.8} fill="#2f2620" />
+      <path d={`M${48 - 4} ${hy + hr * 0.45} Q48 ${hy + hr * 0.45 + (dead ? -2 : 3.6)} ${48 + 4} ${hy + hr * 0.45}`} fill="none" stroke="#b05a46" stroke-width="1.7" stroke-linecap="round" />
+      {(small || band === 'elem') && <><circle cx={48 - hr * 0.62} cy={hy + hr * 0.32} r="3" fill="#f4a3a0" opacity="0.55" /><circle cx={48 + hr * 0.62} cy={hy + hr * 0.32} r="3" fill="#f4a3a0" opacity="0.55" /></>}
+      {band === 'senior' && <><path d={`M${48 - hr * 0.62} ${hy - 4} l5 -1`} stroke="#a08b78" stroke-width="1" /><path d={`M${48 + hr * 0.62} ${hy - 4} l-5 -1`} stroke="#a08b78" stroke-width="1" /></>}
+      {(band === 'mid' || band === 'senior') && seed % 2 === 0 && <><circle cx={48 - hr * 0.38} cy={hy + 1} r="4.6" fill="none" stroke="#4a5568" stroke-width="1.2" /><circle cx={48 + hr * 0.38} cy={hy + 1} r="4.6" fill="none" stroke="#4a5568" stroke-width="1.2" /><path d={`M${48 - hr * 0.38 + 4.6} ${hy + 1} L${48 + hr * 0.38 - 4.6} ${hy + 1}`} stroke="#4a5568" stroke-width="1.2" /></>}
     </svg>
   );
 }
@@ -97,7 +121,7 @@ export function Decision() {
   const lastKey = useRef('');
   const key = p ? `${p.kind}@${p.d}` : '';
   useEffect(() => { if (key !== lastKey.current) { lastKey.current = key; setMin(false); } }, [key]);
-  if (!p || advancing.value || game.s.life?.dead) return null;
+  if (!p || advancing.value || game.s.life?.dead || game.s.life?.newFeats?.length) return null;
   if (min) return <button class="btn gold" style={{ position: 'fixed', right: 12, bottom: 'calc(132px + env(safe-area-inset-bottom))', zIndex: 45 }} onClick={() => setMin(false)}><Play />選択に戻る：{p.title}</button>;
   return (
     <div class="overlay" style={{ zIndex: 95 }}>

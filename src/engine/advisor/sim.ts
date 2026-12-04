@@ -54,6 +54,7 @@ export class AdvisorSim implements Extension {
   /** 契約ランクを変える。上げるときは新しいランクの1か月分をその場で支払う。下げるときは支払い済みの期間が終わるまで料金はかからない */
   hire(t: TierId): Result {
     const st = this.st;
+    if (t !== 'free') { const b = this.h.block?.('advisor'); if (b) return ng(b); }
     if (!TIER_MAP[t]) return ng('契約ランクが見つかりません');
     if (t === st.tier) return ng('すでにこのランクで契約しています');
     const up = tierRank(t) > tierRank(st.tier);

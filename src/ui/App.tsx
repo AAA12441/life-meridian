@@ -3,12 +3,12 @@ import {
   LayoutDashboard, CandlestickChart, Layers, Briefcase, Newspaper, Dices, CircleDot, Cherry, Trophy, History, Settings as Cog,
   Pause, Play, Spade, Club, Dice5, Menu, Crown, Store as StoreIcon, ShoppingBasket, Boxes, Users, Wrench, Building2, PieChart,
   Landmark, Diamond, ArrowUpDown, Building, Ticket, Flag, CalendarDays, PiggyBank, BriefcaseBusiness, GraduationCap,
-  Search, Receipt, Laptop, BookOpen, Network, Award, Globe, Coins, Gem, Repeat, GitCompare, Wallet, ChevronRight, ChevronDown, MessagesSquare, Home as HomeIcon, UserRound, ScrollText, Activity, Lock, Rocket,
+  Search, Receipt, Laptop, BookOpen, Network, Award, Globe, Coins, Gem, Repeat, GitCompare, Wallet, ChevronRight, ChevronDown, MessagesSquare, Home as HomeIcon, UserRound, ScrollText, Activity, Lock, Rocket, Bell, Compass, ChevronLeft,
 } from 'lucide-preact';
 import { RANKS } from '../engine/data';
 import { SPEEDS, type GameSpeed } from '../engine/types';
 import { CYCLES } from '../engine/data';
-import { game, rev, route, navigate, hrefOf, settings, setSettings, toasts, dismissToast, rankUp, bankrupt, newGame, tabInactive } from './store';
+import { goBack, game, rev, route, navigate, hrefOf, settings, setSettings, toasts, dismissToast, rankUp, bankrupt, newGame, tabInactive } from './store';
 import { CountUp, Modal, isMobile } from './components/common';
 import { cls, elapsedLabel, gameDate, signedYen, tone, yen, shortYen, fitYen } from './format';
 import { sfx } from './sfx';
@@ -46,13 +46,17 @@ import { ActHub, LifeApp, MoreHub } from './pages/life';
 import { Birth } from './pages/life/Birth';
 import { Decision, Locked } from './pages/life/parts';
 import { BankPage, BizPage } from './pages/life/Wealth';
+import { BellButton, Inbox, UnlockModal } from './pages/life/Features';
+import { Celebrate, KidMoney } from './pages/life/extras';
 
 const NAV = [
   { group: '人生', items: [
     { path: '/', label: 'ホーム', icon: HomeIcon },
     { path: '/life', label: '人生（能力・家族・学校）', icon: UserRound },
     { path: '/life/living', label: '暮らし・家計', icon: Wallet },
+    { path: '/life/roadmap', label: '人生ロードマップ', icon: Compass },
     { path: '/life/timeline', label: '年表', icon: ScrollText },
+    { path: '/inbox', label: '通知センター', icon: Bell },
     { path: '/act', label: '活動・余暇', icon: Activity },
     { path: '/biz', label: '起業', icon: Rocket },
   ] },
@@ -135,12 +139,12 @@ function Sidebar() {
         <BrandMark />
         <div><div class="brand-name">MERIDIAN LIFE</div><div class="brand-sub">人生と資産のシミュレーション</div></div>
       </a>
-      {NAV.map((g) => (
+      {NAV.filter((g) => g.items.some((it) => !game.life.lock(it.path))).map((g) => (
         <>
           <div class="nav-group">{g.group}</div>
-          {g.items.map((it) => (
+          {g.items.filter((it) => !game.life.lock(it.path)).map((it) => (
             <a href={hrefOf(it.path)} class={cls('nav-item', isActive(it.path, cur) && 'active')} aria-current={isActive(it.path, cur) ? 'page' : undefined} onClick={() => sfx.play('click')}>
-              <it.icon />{it.label}{game.life.lock(it.path) && <Lock style={{ width: 12, height: 12, marginLeft: 'auto', opacity: 0.6 }} />}
+              <it.icon />{it.label}
               {it.path === '/portfolio' && orders > 0 && <span class="badge" title="未約定の注文">{orders}</span>}
               {it.path === '/advisor' && unread > 0 && <span class="badge dot" title="アドバイザーからの未読の通知">{unread}</span>}
             </a>
@@ -182,6 +186,7 @@ function TopBar() {
   return (
     <header class="topbar">
       <div class="topbar-inner">
+        <BackButton />
         <div class="tb-total">
           <div class="label">純資産 <span class="rank-chip" title={next ? `次のランク「${next.name}」まで ${yen(next.min - total)}` : '最高ランク'}>{rank.name}</span></div>
           <div class="value" title={yen(total)}><CountUp value={total} format={(v) => (isMobile.value ? fitYen(v, 1e12) : yen(v))} /></div>
@@ -200,11 +205,21 @@ function TopBar() {
             <span class="cd-ym"><b>{g.life.age}</b>歳・<b>{gd.year}</b>年目 <b>{gd.month}</b>月</span>
             <span class="cd-d">{gd.dom}日（{gd.wd}）・{CYCLES[s.economy.state].name}</span>
           </div>
+          <BellButton />
           <MuteButton />
         </div>
       </div>
     </header>
   );
+}
+
+/** スマホの上部バーの戻るボタン：下部タブの先頭画面以外で出す。履歴がなければカテゴリーの先頭へ */
+const TAB_ROOT: Record<string, string> = { home: '/', life: '/life', act: '/act', invest: '/assets', more: '/more' };
+function BackButton() {
+  const cur = route.value;
+  const root = TAB_ROOT[sectionOf(cur)];
+  if (cur === root || cur === '/') return null;
+  return <button class="tb-back" onClick={() => goBack(root)} aria-label="戻る"><ChevronLeft /></button>;
 }
 
 type NavItem = { path: string; label: string; icon: any };
@@ -216,6 +231,7 @@ const SUB_NAV: Record<string, NavItem[]> = {
     { path: '/life/family', label: '家族', icon: Users },
     { path: '/life/school', label: '学校・進路', icon: GraduationCap },
     { path: '/life/living', label: '暮らし・家計', icon: Wallet },
+    { path: '/life/roadmap', label: 'ロードマップ', icon: Compass },
     { path: '/life/timeline', label: '年表', icon: ScrollText },
     { path: '/life/records', label: '過去の人生', icon: Trophy },
   ],
@@ -251,6 +267,7 @@ const SUB_NAV: Record<string, NavItem[]> = {
   ],
   more: [
     { path: '/more', label: 'その他', icon: Menu },
+    { path: '/inbox', label: '通知センター', icon: Bell },
     { path: '/news', label: '経済ニュース', icon: Newspaper },
     ...WORLD_NAV,
     { path: '/calendar', label: 'カレンダー', icon: CalendarDays },
@@ -281,7 +298,9 @@ function subActive(items: NavItem[], cur: string): string | null {
 function SubNav() {
   const cur = route.value;
   const sec = sectionOf(cur);
-  const items = SUB_NAV[sec];
+  rev.value;
+  // 未解放の機能はサブメニューにも出さない
+  const items = SUB_NAV[sec].filter((it) => !game.life.lock(it.path));
   if (!items.length) return null;
   const act = subActive(items, cur);
   const ref = useRef<HTMLElement>(null);
@@ -307,12 +326,13 @@ function BottomNav() {
     { path: '/act', label: '活動', icon: Activity, on: sec === 'act' },
     { path: '/more', label: 'その他', icon: Menu, on: sec === 'more' },
   ];
+  const unread = game.life?.unread() ?? 0;
   return (
     <>
       <SubNav />
       <nav class="bottom-nav" aria-label="メインメニュー">
         {items.map((it) => (
-          <a href={hrefOf(it.path)} class={cls(it.on && 'on')} aria-current={it.on ? 'page' : undefined}><it.icon />{it.label}{it.path === '/' && game.s.life?.pending && <span class="badge dot" style={{ position: 'absolute', marginLeft: 26, marginTop: -2 }} />}</a>
+          <a href={hrefOf(it.path)} class={cls(it.on && 'on')} aria-current={it.on ? 'page' : undefined}><it.icon />{it.label}{it.path === '/more' && unread > 0 && <span class="nav-cnt" aria-label={`未読の通知${unread}件`}>{unread > 99 ? '99+' : unread}</span>}{it.path === '/' && !!(game.s.life?.pending || game.s.life?.newFeats?.length) && <span class="badge dot" style={{ position: 'absolute', marginLeft: 26, marginTop: -2 }} />}</a>
         ))}
       </nav>
     </>
@@ -401,9 +421,10 @@ function Page() {
   if (parts[0] === 'learn') return <LearnApp path={r} />;
   switch (r) {
     case '/': return <LifeHome />;
-    case '/assets': return <Dashboard />;
     case '/act': return <ActHub />;
     case '/more': return <MoreHub />;
+    case '/inbox': return <Inbox />;
+    case '/assets': return game.life.unlocked('stocks') || game.s.life?.dormant ? <Dashboard /> : <KidMoney />;
     case '/biz': return <BizPage />;
     case '/bank': return <BankPage />;
     case '/market': return <Market />;
@@ -433,13 +454,15 @@ export function App() {
       <Sidebar />
       <div class="main">
         <TopBar />
-        <main class="content" id="main"><Page /></main>
+        <main class={cls('content', /^\/(casino|racing|lottery)(\/|$)/.test(route.value) && 'zone-night')} id="main"><Page /></main>
       </div>
       <BottomNav />
       <Toasts />
       <RankUp />
       <OtherTab />
+      <UnlockModal />
       <Decision />
+      <Celebrate />
       <Birth />
       <TitleScreen />
     </div>

@@ -53,7 +53,10 @@ describe('年齢に応じた機能解放', () => {
     const at = (age: number) => { g.s.life!.born = g.day - age * 240; };
     at(10); for (const r of ['/market', '/funds', '/casino', '/racing', '/lottery', '/career', '/estate', '/advisor', '/learn']) expect(g.life.lock(r)).toBeTruthy();
     at(15); expect(g.life.lock('/funds')).toBeNull(); expect(g.life.lock('/career')).toBeNull(); expect(g.life.lock('/market')).toBeTruthy();
-    at(18); expect(g.life.lock('/market')).toBeNull(); expect(g.life.lock('/estate')).toBeNull(); expect(g.life.lock('/casino')).toBeTruthy();
+    at(18); expect(g.life.lock('/market')).toBeNull(); expect(g.life.lock('/casino')).toBeTruthy();
+    // 不動産投資は18歳に加えて純資産300万円以上（指示書：条件達成後に解放）
+    expect(g.life.lock('/estate')).toBeTruthy();
+    g.s.cash = 3_500_000; expect(g.life.lock('/estate')).toBeNull();
     at(20); expect(g.life.lock('/casino')).toBeNull(); expect(g.life.lock('/racing')).toBeNull();
     expect(g.life.lock('/')).toBeNull(); expect(g.life.lock('/life/school')).toBeNull();
   });
