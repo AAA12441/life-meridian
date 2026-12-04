@@ -37,7 +37,12 @@ export function checksum(str: string): string {
 }
 
 /** 小数は4桁に丸めて保存（容量を半分程度に。ゲーム上の誤差は無視できる） */
-const round4 = (_k: string, v: unknown) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1e4) / 1e4 : v);
+/**
+ * 丸めると、大きな値を掛けたときに金額がずれるキーはそのまま保存する。
+ * coin：暗号資産の保有数量（0.1枚前後に1枚数千万円を掛ける）、share：会社の持株比率（0〜1に評価額を掛ける）
+ */
+const EXACT_KEYS = new Set(['coin', 'share']);
+const round4 = (k: string, v: unknown) => (typeof v === 'number' && !Number.isInteger(v) && !EXACT_KEYS.has(k) ? Math.round(v * 1e4) / 1e4 : v);
 
 /**
  * チャート（日足・ティック）は列ごとの配列に詰め替えて保存する（キー名の繰り返しをなくし、時刻は差分で持つ）。

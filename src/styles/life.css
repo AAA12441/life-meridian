@@ -102,8 +102,9 @@
 .lf-tabs a.on { color: var(--gold-2); border-color: rgba(209, 169, 84, 0.6); background: var(--gold-dim); font-weight: 700; }
 
 /* 定義リスト */
-.lf-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
-.lf-dl dt { color: var(--sub); white-space: nowrap; }
+/* 項目名は折り返してよい。値の欄は最低8文字ぶんの幅を保つ（日本語は1文字ずつ折り返せるため、幅を決めないと1文字幅まで縮む） */
+.lf-dl { display: grid; grid-template-columns: minmax(0, auto) minmax(8em, 1fr); gap: 6px 14px; margin: 0; font-size: 13px; }
+.lf-dl dt { color: var(--sub); }
 .lf-dl dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .lf-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .lf-tag { font-size: 12px; padding: 3px 9px; border-radius: 6px; background: var(--panel-3); border: 1px solid var(--line-2); }

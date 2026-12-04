@@ -151,6 +151,8 @@ export class LifeSim implements Extension {
   /** 物価（給与と同じ指数）。金額はすべて基準物価で持ち、支払い時に掛ける */
   idx() { return this.car().wageIdx(); }
   prefName(i = this.st.live) { return PREFS[i][0]; }
+  /** 住まいの名前。持ち家（'own'）は住まいの一覧になく、購入した住宅の種類から名前を出す */
+  homeName(id = this.st.home): string { return id === 'own' ? (this.st.own ? HOUSE_MAP[this.st.own.type].name : '持ち家') : HOME_MAP[id]?.name ?? '住まい'; }
   parents() { return this.st.people.filter((p) => (p.rel === 'father' || p.rel === 'mother')); }
   /** 存命で、同じ家計の親（離婚して家を出た親は含まない） */
   livingParents() { return this.parents().filter((p) => p.alive && !this.st.flags[`away${p.id}`]); }
@@ -834,7 +836,7 @@ export class LifeSim implements Extension {
       const support = !c.st.job && !st.biz && this.h.s.cash < lc.total && !!st.flags.bankrupt && this.h.netWorth() < lc.total * 2 && (!st.pensionOn || this.pensionMonthly() < lc.total * 0.6);
       if (support) { if (!st.flags.welfare) { this.log('収入がなく、生活が立ち行かなくなった。公的な生活支援を受けることになった（生活費はまかなわれるが、暮らしは最低限）', 'neg', true, 'お金'); } st.flags.welfare = d; this.bump('happy', -1.5); }
       else {
-        if (lc.rent > 0) this.spend(lc.rent, `家賃（${HOME_MAP[st.home]?.name ?? '住まい'}）`);
+        if (lc.rent > 0) this.spend(lc.rent, `家賃（${this.homeName()}）`);
         this.spend(lc.life + lc.home, st.home === 'parents' ? '生活費（実家に入れるお金を含む）' : '生活費（食費・光熱費・通信費など）');
         if (st.flags.welfare && c.st.job) st.flags.welfare = 0;
       }
@@ -911,7 +913,8 @@ export class LifeSim implements Extension {
 
     // --- 集計 ---
     st.sum.happyAcc += s.happy; st.sum.months++;
-    const annual = job ? c.monthlyPay() * 12 : 0;
+    // 年収：会社勤めの給与と、会社の役員報酬の合計
+    const annual = (job ? c.monthlyPay() * 12 : 0) + (st.biz ? st.biz.salary * 12 : 0);
     if (annual > st.sum.maxIncome) st.sum.maxIncome = annual;
     const net = this.h.netWorth();
     if (net > st.sum.maxNet) st.sum.maxNet = net;
@@ -1186,7 +1189,7 @@ export class LifeSim implements Extension {
         if (!st.indep) { st.indep = true; this.car().st.livingOn = false; }
         if (['parents', 'dorm', 'apart'].includes(st.home)) st.home = 'mansion';
         st.flags.married = this.day;
-        this.log(`${sp.name}と結婚した（${w.name}）。${HOME_MAP[st.home].name}でふたりの暮らしが始まる`, 'gold', true, '結婚');
+        this.log(`${sp.name}と結婚した（${w.name}）。${this.homeName()}でふたりの暮らしが始まる`, 'gold', true, '結婚');
         return true;
       }
       case 'kidCare': {
@@ -1402,7 +1405,7 @@ export class LifeSim implements Extension {
     L.stats = { ...L.stats, acad: k.acad, intel: k.intel, sport: k.sport, comm: k.comm, health: k.health, happy: clamp(k.happy - 10, 20, 90), stress: 30,
       stamina: grown(5, 1.6), mental: grown(5, 1.4), creat: grown(5, 1.3), drive: grown(4, 1.5), finlit: clamp(Math.min(age, 22) * 0.6 + old.stats.finlit * 0.25, 0, 80) };
     const spInc = sp ? sp.income : 0;
-    L.hh = { cls: classOfIncome(spInc), income: spInc, assets: sp ? (sp.assets ?? 0) : 0, debt: 0, housing: HOME_MAP[old.home]?.name ?? '賃貸', policy: 'free', love: clamp(ch.close, 20, 100), harmony: 60 };
+    L.hh = { cls: classOfIncome(spInc), income: spInc, assets: sp ? (sp.assets ?? 0) : 0, debt: 0, housing: this.homeName(old.home), policy: 'free', love: clamp(ch.close, 20, 100), harmony: 60 };
     const parent = (p: Person, rel: 'father' | 'mother', alive: boolean, died?: number): Person => ({ id: p.id, rel, name: p.name, sex: p.sex, born: p.born, alive, died, job: p.job, edu: p.edu, income: alive ? p.income : 0, health: p.health, personality: p.personality, like: clamp(ch.close, 0, 100), trust: 60, close: clamp(ch.close, 0, 100) });
     const me: Person = { id: L.nextId++, rel: old.sex === 'm' ? 'father' : 'mother', name: `${old.surname} ${old.given}`, sex: old.sex, born: old.born, alive: false, died: old.dead.day, job: old.dead.sum.job, edu: old.dead.sum.edu, income: 0, health: 0, personality: '', like: 70, trust: 70, close: clamp(ch.close, 0, 100) };
     L.people = [me];
