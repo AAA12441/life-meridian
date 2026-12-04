@@ -14,6 +14,10 @@ function measure() {
   const zoomed = Math.abs(vv.scale - 1) > 0.01;
   const kb = layoutH - vv.height > 160;
   let top = 0, bottom = 0;
+  // 上端・下端を越えて引っ張っている間（iPhone のゴムのような戻り）は、ずれを一時的なものとして無視する
+  const maxY = root.scrollHeight - window.innerHeight;
+  const bouncing = window.scrollY < 0 || window.scrollY > maxY + 1;
+  if (bouncing) return;
   if (!zoomed && !kb && !typing) {
     top = vv.offsetTop;
     bottom = vv.offsetTop + vv.height - layoutH; // 正＝見えている下端がレイアウトの下端より下にある

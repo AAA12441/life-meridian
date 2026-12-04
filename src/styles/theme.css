@@ -330,3 +330,7 @@ html.reduce-motion .lf-prog i.idle { animation: none; background: var(--acc, var
 /* 表・一覧の区切り線（暗い配色用の固定色を、明るい配色では淡い線に） */
 html.light .t td, html.light .dl > div, html.light .news-item, html.light .ladder > div { border-bottom-color: var(--line); }
 html.light .t tr:hover td { background: var(--panel-2); }
+
+/* 端まで引っ張ったときに画面全体が伸びて、上下のバーが動かないようにする（iPhone の Safari 16 以降・Android） */
+html, body { overscroll-behavior-y: none; }
+html { background: var(--bg); }
