@@ -20,7 +20,7 @@ def pick(pg, name):
     t0 = time.time()
     pg.locator('.ts-mode', has_text=name).click()
     pg.wait_for_function('!document.querySelector(".title-screen")', timeout=30000)
-    pg.wait_for_selector('.lf-birth, .cz-hero, .lf-hero', timeout=30000)
+    pg.wait_for_selector('.lf-birth, .cz, .lf', timeout=30000)
     return round((time.time() - t0) * 1000)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -33,6 +33,15 @@ with sync_playwright() as p:
     pg.goto(URL + '?debug'); pg.wait_for_selector('.title-screen, .lf-birth', timeout=60000)
     to_menu(pg)
     ms = pick(pg, '本格シミュレーション')
+    # 選んだあと、出生画面から遊び方の選択に戻れる
+    pg.wait_for_selector('.lf-birth', timeout=20000)
+    pg.locator('.lf-back-title').click(); pg.wait_for_selector('.ts-modes', timeout=5000)
+    check('出生画面から「遊び方を選び直す」でタイトルに戻れる', pg.locator('.ts-mode.on', has_text='本格').count() == 1)
+    pick(pg, 'カジュアルモード')
+    check('戻ってから別のモードを選び直せる（カジュアルの出生画面）', pg.locator('.cz-intro').count() == 1)
+    pg.locator('.lf-back-title').click(); pg.wait_for_selector('.ts-modes', timeout=5000)
+    pick(pg, '本格シミュレーション')
+    check('もう一度本格に戻せる', pg.locator('.cz-intro').count() == 0 and pg.locator('.lf-birth').count() == 1)
     born(pg)
     pg.evaluate('() => { const g = window.__game; g.s.life.born -= 240 * 7; g.life.checkFeatures(true); g.s.life.newFeats = []; g.afterChange(); }')
     full_name = pg.evaluate('() => window.__game.life.name'); full_age = pg.evaluate('() => window.__game.life.age')
@@ -63,6 +72,12 @@ with sync_playwright() as p:
     to_menu(pg)
     ms2 = pick(pg, 'カジュアルモード')
     check(f'タイトルからカジュアルを選ぶと、続きから始まる（{ms2}ms）', pg.evaluate('() => window.__game.life.name') == cz_name and pg.locator('.cz-hero').count() == 1)
+    # ゲームの途中からタイトル（遊び方の選択）に戻れる
+    pg.goto(URL + '?debug#log'); pg.wait_for_timeout(400)
+    pg.locator('.lf-rowbtn button', has_text='タイトルへ').click(); pg.wait_for_selector('.ts-modes', timeout=5000)
+    check('ゲームの途中から「タイトルへ」で遊び方の選択に戻れる', pg.locator('.ts-mode').count() == 2)
+    pick(pg, 'カジュアルモード')
+    check('同じモードを選ぶと、そのまま続きから', pg.evaluate('() => window.__game.life.name') == cz_name)
     # セーブスロットもその場で切り替わる（カジュアルのスロット2 → 空き → スロット1に戻ると元の人生）
     pg.goto(URL + '?debug#log'); pg.wait_for_timeout(500)
     n0 = len(nav); t0 = time.time()

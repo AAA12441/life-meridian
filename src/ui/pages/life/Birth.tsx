@@ -1,5 +1,7 @@
 // 出生：難易度・出生モードを選び、出生カードで家庭を確認してから人生を始める
 import { currentMode } from '../../../engine/save';
+import { openTitle } from '../../components/audio';
+import { ChevronLeft } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import { Dice5, RefreshCw, SlidersHorizontal } from 'lucide-preact';
 import { CLASSES, CLASS_MAP, POLICIES, POLICY_NAME, PREFS, TRAIT_MAP } from '../../../engine/life/data';
@@ -78,6 +80,7 @@ export function Birth() {
   return (
     <div class="lf-birth" role="dialog" aria-modal="true" aria-label="出生">
       <div class="lf-birth-in">
+        <button class="lf-back-title" onClick={() => openTitle()}><ChevronLeft size={16} />遊び方を選び直す（{casualMode ? 'いま：カジュアル' : 'いま：本格シミュレーション'}）</button>
         <h1>MERIDIAN LIFE</h1>
         <p class="lead">{casualMode ? '選ぶだけで進む、ちょっとした人生（カジュアルモード）' : '日本で0歳から始まる、人生と資産のシミュレーション'}</p>
         {!born && casualMode ? (

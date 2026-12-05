@@ -252,3 +252,5 @@ html.reduce-motion .cz-prog i.idle { animation: none; }
 /* カジュアルの下部ナビ（5つ） */
 .cz-nav a { position: relative; }
 html.casual .sub-nav { display: none !important; }
+/* 出生画面から、遊び方の選択（タイトル）に戻る */
+.lf-back-title { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px; margin-bottom: 6px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }

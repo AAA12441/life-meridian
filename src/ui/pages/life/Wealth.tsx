@@ -7,6 +7,7 @@ import { SLOTS, currentMode, currentSlot, slotMetas, slotOf } from '../../../eng
 import { Spark } from '../../components/common';
 import { cls, yen } from '../../format';
 import { game, hrefOf, rev, switchSlot, switchMode, toast } from '../../store';
+import { openTitle } from '../../components/audio';
 import { Bar, man } from './parts';
 
 const say = (e: string | null, okMsg?: string) => { if (e) toast(e, 'neg'); else if (okMsg) toast(okMsg, 'pos'); };
@@ -239,7 +240,10 @@ export function SlotSection() {
       </div>
       <div class="lf-rowbtn" style={{ marginTop: 8 }}>
         <div><b>遊び方：{currentMode() === 'casual' ? 'カジュアルモード' : '本格シミュレーションモード'}</b><div class="d">{currentMode() === 'casual' ? '本格モードは月単位で、投資・仕事・家計を細かく管理します' : 'カジュアルモードは1歳ずつ進み、選択肢を選ぶだけで遊べます（1回15〜30分）'}</div></div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <button class="btn" onClick={() => openTitle()}>タイトルへ</button>
         <button class="btn" onClick={() => { const to = currentMode() === 'casual' ? 'full' : 'casual'; if (confirm(`${to === 'casual' ? 'カジュアル' : '本格シミュレーション'}モードに切り替えます。いまの人生は保存され、戻ればまた続きから遊べます。`)) switchMode(to); }}>{currentMode() === 'casual' ? '本格モードへ' : 'カジュアルへ'}</button>
+        </div>
       </div>
       <p class="lf-note" style={{ marginTop: 8 }}>切り替えると、いまの人生を保存してから読み込み直します。スロットごとに別の人生を進められます。カジュアルモードと本格モードのセーブは別々に保存されます。保存先はこの端末のブラウザ内です（公開ページでのクラウドへの複製は本格スロット1だけ）。</p>
     </section>

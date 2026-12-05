@@ -21,6 +21,8 @@ export const titleStage = signal<'ask' | 'tap' | 'menu' | 'off'>(!s0.asked ? 'as
 
 let menuAt = 0;
 function toMenu() { audio.unlock(); menuAt = performance.now(); titleStage.value = 'menu'; setTitle(true); }
+/** タイトル画面（遊び方の選択）を開き直す。出生画面やゲームの途中から戻れる */
+export function openTitle() { toMenu(); }
 function closeTitle() {
   // タップで開始した直後の同じタップが、メニューのボタンに当たらないようにする
   if (titleStage.value === 'menu' && performance.now() - menuAt < 400) return;
