@@ -17,6 +17,7 @@ import {
 } from './data';
 import { EVENTS, EVENT_MAP, type Ctx, type EvDef, type Fx } from './events';
 import { FEATURES, FEAT_MAP, ROUTE_FEAT, type FeatCtx } from './features';
+import { casualBirthday, casualDay, casualFocus, casualMoneyWatch, casualMonth, lifeBadges, newCasualState } from './casual';
 import type { Bank, BirthOpts, DeathInfo, Education, Household, InboxKind, Kid, LifeLog, LifeMode, LifeState, Pending, Person, Tone } from './types';
 
 export const LIFE_VERSION = 1;
@@ -42,6 +43,10 @@ export interface LifeHost extends ExtHost {
   cycle(): 'recession' | 'boom' | 'normal';
   /** 仕事の状態を作り直す（世代交代のとき） */
   resetCareer(): void;
+  /** カジュアル：選択肢の結果としてお金・仕事・投資を動かす（Game 側で実行。結果の一文を返す） */
+  cz?(op: string, arg: number): string | null;
+  /** カジュアル：人生の目標の達成を確かめる */
+  goalCheck?(): void;
 }
 
 function pickW<T>(r: SeededRng, items: T[], w: (x: T) => number): T {
@@ -120,6 +125,7 @@ export function newLife(seed: number, opts: BirthOpts = {}): LifeState {
     pending: null, queue: [], halt: null, log: [], flags: {}, evLast: {}, lastDay: -1, pensionMonths: 0, leisure: {},
     sum: { happyAcc: 0, months: 0, maxIncome: 0, lifeIn: 0, lifeOut: 0, maxNet: 0, cls0: clsDef.id }, nextId,
   };
+  if (opts.casual) { st.casual = true; st.cz = newCasualState(); }
   const bd = gameDate(((born % YEAR) + YEAR) % YEAR);
   st.log.push({ d: 0, age: 0, t: `${PREFS[pref][0]}の${clsDef.name}に、${surname}家の${sex === 'm' ? '男の子' : '女の子'}として生まれた（${bd.month}月${bd.dom}日生まれ）`, tone: 'gold', big: true, cat: '誕生' });
   return st;
@@ -144,14 +150,14 @@ export class LifeSim implements Extension {
     if (st.inited) return;
     const c = this.h.career().st;
     for (const id of SKILL_IDS) c.xp[id] = 0;
-    c.livingOn = false; c.sched.self = null; c.casual = false; c.life.stress = 15; c.life.fatigue = 10;
+    c.livingOn = false; c.sched.self = null; c.casual = !!st.casual; // カジュアルは勤務の疲れを細かく管理しない c.life.stress = 15; c.life.fatigue = 10;
     st.inited = true;
     this.checkFeatures(true);
   }
   get st(): LifeState { return this.h.s.life!; }
   get day() { return this.h.day; }
-  private rnd() { const x = this.r.next(); this.st.rs = this.r.s; return x; }
-  private car() { return this.h.career(); }
+  rnd() { const x = this.r.next(); this.st.rs = this.r.s; return x; }
+  car() { return this.h.career(); }
 
   // ===== 基本情報 =====
   ageAt(day: number) { return Math.floor((day - this.st.born) / YEAR); }
@@ -214,15 +220,17 @@ export class LifeSim implements Extension {
     // 重要な出来事は残し、細かい出来事は古い順に間引く
     if (st.log.length > 400) { let i = st.log.length - 1; while (i > 150 && st.log[i].big) i--; st.log.splice(i, 1); }
     if (big) {
+      if (!this.st.halt) this.st.haltCat = cat ?? '';
       this.halt(t); this.h.notify(t, tone);
       const k = cat ? INBOX_OF[cat] : undefined;
       if (k) this.inbox(k[0], t, k[1]);
     }
   }
   halt(reason: string) { this.st.halt ??= reason; }
-  private ask(p: Omit<Pending, 'd'>) {
+  ask(p: Omit<Pending, 'd'>) {
     const st = this.st, q: Pending = { ...p, d: this.day };
     if (st.pending) st.queue.push(q); else st.pending = q;
+    if (!st.halt) st.haltCat = 'choice';
     this.halt(p.title);
   }
 
@@ -238,13 +246,13 @@ export class LifeSim implements Extension {
   }
   /** イベントなどの即時の増減（年齢による補正なし） */
   bump(id: StatId, amt: number) { this.st.stats[id] = clamp(this.st.stats[id] + amt, 0, 100); }
-  private skillHours(id: SkillId, hours: number, cap = 60) { this.car().addXp(id, hours * XP_PER_HOUR, cap); }
+  skillHours(id: SkillId, hours: number, cap = 60) { this.car().addXp(id, hours * XP_PER_HOUR, cap); }
   private skillAtLeast(id: SkillId, lv: number) { const c = this.car().st; const need = xpAt(clamp(R(lv), 0, 100)); if ((c.xp[id] ?? 0) < need) c.xp[id] = need; }
 
   // ===== お金 =====
-  private earn(amount: number, label: string, cat: 'other' | 'living' | 'edu' = 'other') { const a = R(amount); if (a > 0) this.h.earn(a, cat, label); }
+  earn(amount: number, label: string, cat: 'other' | 'living' | 'edu' = 'other') { const a = R(amount); if (a > 0) this.h.earn(a, cat, label); }
   /** 支払う。足りない分は借入（生活費の借入）になる。子どもの間の不足は親が出す */
-  private spend(amount: number, label: string, cat: 'living' | 'edu' | 'other' | 'interest' | 'tax' = 'living') {
+  spend(amount: number, label: string, cat: 'living' | 'edu' | 'other' | 'interest' | 'tax' = 'living') {
     const a = R(amount);
     if (a <= 0) return;
     const cash = Math.max(0, Math.floor(this.h.s.cash));
@@ -384,7 +392,7 @@ export class LifeSim implements Extension {
     this.h.changed();
     return null;
   }
-  private ctx(): Ctx {
+  ctx(): Ctx {
     const st = this.st, c = this.car(), cy = this.h.cycle();
     return {
       age: this.age, st, cls: classIndex(st.hh.cls), job: !!c.st.job, fulltime: !!c.st.job && c.st.job.type !== 'part' && !c.st.job.intern, student: this.isStudent(), stage: st.edu.stage, indep: st.indep,
@@ -393,7 +401,7 @@ export class LifeSim implements Extension {
       married: !!this.spouse(), partner: !!this.partner(), kids: this.children().filter((k) => k.alive && !k.kid?.withEx && ['baby', 'pre', 'elem', 'jhs', 'hs'].includes(k.kid?.stage ?? '')).length, friends: this.friends().length, biz: !!st.biz, bizEmp: st.biz?.emp ?? 0,
     };
   }
-  private applyFx(fx: Fx, title: string, tone0: Tone = 'neu') {
+  applyFx(fx: Fx, title: string, tone0: Tone = 'neu') {
     const st = this.st, idx = this.idx();
     for (const [k, v] of Object.entries(fx.s ?? {}) as [StatId, number][]) this.bump(k, v);
     let cash = (fx.cash ?? 0) * idx + (fx.payM ?? 0) * (this.car().st.job ? this.car().monthlyPay() : 0);
@@ -411,10 +419,11 @@ export class LifeSim implements Extension {
     if (fx.kidsHappy) for (const k of this.children()) if (k.alive && k.kid) { k.kid.happy = clamp(k.kid.happy + fx.kidsHappy, 0, 100); k.close = clamp(k.close + fx.kidsHappy / 2, 0, 100); }
     if (fx.friend) for (const f of this.friends()) f.close = clamp(f.close + fx.friend, 0, 100);
     for (const [k, hrs] of fx.skill ?? []) this.skillHours(k, hrs);
+    if (fx.act) { const extra = this.h.cz?.(fx.act, fx.arg ?? 0); if (extra) this.log(extra, 'neu', false, 'お金'); }
     const tone = fx.tone ?? (cash < 0 || (fx.s?.happy ?? 0) < 0 ? 'neg' : cash > 0 || (fx.s?.happy ?? 0) > 0 ? 'pos' : tone0);
     return { cash, tone };
   }
-  private fireEvent(ev: EvDef) {
+  fireEvent(ev: EvDef) {
     const st = this.st;
     st.evLast[ev.id] = Math.floor(this.day / MONTH);
     if (ev.opts?.length) {
@@ -432,15 +441,30 @@ export class LifeSim implements Extension {
     const st = this.st;
     if (st.pending || this.rnd() > 0.3) return;
     const c = this.ctx(), m = Math.floor(this.day / MONTH);
-    const ok = EVENTS.filter((e) => c.age >= e.a[0] && c.age <= e.a[1] && (st.evLast[e.id] === undefined || (!e.once && m - st.evLast[e.id] >= (e.cd ?? 36))) && (!e.cond || e.cond(c)));
+    // カジュアル：毎月の出来事は選択肢のないものだけ（選択肢は誕生日にまとめて届く）。カジュアル専用の出来事は本格モードでは起きない
+    const ok = EVENTS.filter((e) => (!e.casual || st.casual) && (!st.casual || !e.opts?.length) && this.eligible(e, c, m));
     if (!ok.length) return;
     this.fireEvent(pickW(this.r, ok, (e) => e.w)); st.rs = this.r.s;
+  }
+  private eligible(e: EvDef, c: Ctx, m: number) {
+    const st = this.st;
+    return c.age >= e.a[0] && c.age <= e.a[1] && (st.evLast[e.id] === undefined || (!e.once && m - st.evLast[e.id] >= (e.cd ?? 36))) && (!e.cond || e.cond(c));
+  }
+  /** カジュアル：誕生日に選択肢イベントを1つ（条件に合うものから重みで選ぶ） */
+  rollChoice() {
+    const st = this.st;
+    if (st.pending || st.dead) return;
+    const c = this.ctx(), m = Math.floor(this.day / MONTH);
+    const ok = EVENTS.filter((e) => !!e.opts?.length && (!e.casual || st.casual) && this.eligible(e, c, m));
+    if (!ok.length) return;
+    this.fireEvent(pickW(this.r, ok, (e) => e.w * (e.casual ? 1.4 : 1))); st.rs = this.r.s;
   }
 
   private resolve(p: Pending, i: number) {
     const st = this.st, e = st.edu;
     if (p.kind.startsWith('ev:')) {
       const ev = EVENT_MAP[p.kind.slice(3)], o = ev?.opts?.[i];
+      if (st.cz) st.cz.picks++;
       if (!ev || !o) return; // 「何もしない」
       const pr = typeof o.p === 'function' ? o.p(this.ctx()) : o.p;
       const success = pr === undefined || this.rnd() < pr;
@@ -504,6 +528,14 @@ export class LifeSim implements Extension {
         st.indep = true; st.home = id; this.car().st.livingOn = false;
         if (id !== 'parents') { const c = R((HOME_MAP[id].rent * PREFS[st.live][2] * 3 + 60_000) * this.idx()); this.spend(c, `引っ越し（${HOME_MAP[id].name}）`); }
         this.log(id === 'parents' ? '実家で暮らしながら、自分の家計を持つことにした' : `実家を出て、${HOME_MAP[id].name}で一人暮らしを始めた`, 'gold', true, '暮らし');
+        break;
+      }
+      case 'czOffer': {
+        const c = this.car(), id = p.data as number;
+        if (i === 2) { c.decline(id); this.log('内定を辞退した', 'neu', false, '仕事'); break; }
+        const r = c.accept(id, i === 1);
+        if (!r.ok) this.log(`入社できなかった：${r.error}`, 'neg', false, '仕事');
+        else { const j = c.st.job; this.log(`${j?.name ?? ''}に入社した（月給 ${c.monthlyPay().toLocaleString()}円${'raise' in r && (r as { raise: number }).raise > 0 ? '・交渉で上がった' : ''}）`, 'gold', true, '仕事'); this.makeFriend('職場'); this.askIndep(); }
         break;
       }
       case 'retire65': {
@@ -715,7 +747,7 @@ export class LifeSim implements Extension {
     this.jobHunt();
   }
   /** 卒業時の就職活動：応募できる求人から、選考を通った最大3社を内定として提示する */
-  private jobHunt() {
+  jobHunt() {
     const st = this.st, c = this.car();
     c.refreshListings(this.day, true);
     const brand = (st.flags.brand ?? 0) / 100 + (st.flags.intern ? 0.05 : 0) + (st.flags.abroadStudy ? 0.04 : 0) + (st.stats.comm - 50) / 400 + this.network() * 0.08;
@@ -796,8 +828,12 @@ export class LifeSim implements Extension {
     const st = this.st, s = st.stats, e = st.edu, hh = st.hh, c = this.car(), age = this.ageAt(d), idx = this.idx();
     const mi = gameDate(d).monthIndex; // 0=4月
     const student = this.isStudent();
-    const f = FOCUS_MAP[st.focus] ?? FOCUS_MAP.rest;
-    if (age < f.from || age > f.to) st.focus = age < 5 ? 'play' : 'rest';
+    let f = FOCUS_MAP[st.focus] ?? FOCUS_MAP.rest;
+    if (st.casual && st.cz) {
+      // カジュアル：選んだ重点行動を合わせた過ごし方（運動・休養・お金の勉強の特別な効果は、最初の行動で判定）
+      f = casualFocus(this, age);
+      const first = st.cz.acts[0]; st.focus = first ? ({ health: 'sport', none: 'rest', money: 'money', study: 'study' } as Record<string, string>)[first] ?? 'casual' : 'rest';
+    } else if (age < f.from || age > f.to) st.focus = age < 5 ? 'play' : 'rest';
 
     // --- 成長 ---
     if (age < 18) { this.grow('intel', 0.13); this.grow('comm', 0.1); this.grow('stamina', 0.13); this.grow('sport', 0.08); this.grow('mental', 0.07); this.grow('creat', 0.06); this.grow('drive', 0.05); }
@@ -850,6 +886,7 @@ export class LifeSim implements Extension {
     }
     this.homeMonth();
     this.bizMonth(d);
+    if (st.casual && st.cz) casualMonth(this, d);
     if (e.loan > 0 && e.stage === 'done' && e.loanPay > 0) { const pay = Math.min(e.loanPay, R(e.loan)); this.spend(pay, '奨学金の返済', 'edu'); e.loan = Math.max(0, e.loan - pay); if (e.loan <= 0) { e.loan = 0; this.log('奨学金を完済した', 'gold', true, 'お金'); } }
     if (st.debt > 0) {
       const int = R(st.debt * RULES.DEBT_RATE / 12);
@@ -925,6 +962,9 @@ export class LifeSim implements Extension {
     if (annual > st.sum.maxIncome) st.sum.maxIncome = annual;
     const net = this.h.netWorth();
     if (net > st.sum.maxNet) st.sum.maxNet = net;
+    if (age >= 70 && job && !st.flags.work70) st.flags.work70 = d;
+    if (st.biz && !st.flags.bizEver) st.flags.bizEver = d;
+    if (st.casual && st.cz) casualMoneyWatch(this, age);
     this.mortality(age, d);
   }
 
@@ -966,8 +1006,19 @@ export class LifeSim implements Extension {
       maxNet: R(Math.max(st.sum.maxNet, net)), finalNet: R(net), family: `${st.people.some((p) => p.rel === 'spouse') ? '既婚' : st.people.some((p) => p.rel === 'ex' && p.married) ? '離婚' : '独身'}・子ども${this.children().length}人・兄弟姉妹${this.siblings().length}人`, avgHappy: R(avg * 10) / 10, pref: PREFS[st.pref][0], cls: CLASS_MAP[st.sum.cls0].name, clsEnd: '',
       score, title, events: st.log.filter((l) => l.big).slice(0, 60).reverse(), achievements: this.h.achievementCount(),
     } };
+    const ci = classIndex(st.sum.cls0), kids = this.children().length;
+    const topU = (st.edu.history ?? []).some((h) => /最難関|難関/.test(h.kind) && h.result === 'grad') || /最難関|難関|医学/.test(st.edu.final);
+    info.sum.badges = lifeBadges({
+      age, cls0: st.sum.cls0, clsRank0: ci, netReal: net / idx, maxNetReal: Math.max(st.sum.maxNet, net) / idx, investPLReal: this.h.investPL() / idx, avgHappy: avg,
+      edu: st.edu.final, topUniv: topU, married: !!this.spouse() || st.people.some((p) => p.rel === 'spouse'), kids, travel: st.cz?.travel ?? 0,
+      workedAt70: !!st.flags.work70, parentsLike: this.parents().length ? this.parents().reduce((a, p) => a + p.like, 0) / this.parents().length : 0,
+      biz: !!st.biz || !!st.flags.bizEver, poorStart: ci <= 1, achievements: this.h.achievementCount(), goals: Object.keys(st.cz?.goalsDone ?? {}).length, picks: st.cz?.picks ?? 0,
+      friends: this.friends().length, maxIncomeReal: st.sum.maxIncome / idx,
+    });
+    if (st.cz) { info.sum.goals = Object.keys(st.cz.goalsDone); info.sum.picks = st.cz.picks; }
     st.dead = info; st.pending = null; st.queue = [];
     st.log.unshift({ d, age, t: `${age}歳で生涯を閉じた（${cause}）`, tone: 'neu', big: true, cat: '最期' });
+    this.st.haltCat = '最期';
     this.halt('人生の幕が下りた');
     (st.unlocked ??= {}).legacy = d;
     this.h.notify(`${this.name}は${age}歳で生涯を閉じました`, 'neu');
@@ -1093,6 +1144,7 @@ export class LifeSim implements Extension {
     const bd = ((this.day - st.born) % YEAR + YEAR) % YEAR === 0;
     st.newFeatTitle = bd ? `${this.age}歳になりました！新しい人生の選択肢が解放されました` : '新しい機能が解放されました';
     for (const id of fresh) this.inbox('unlock', `「${FEAT_MAP[id].name}」が解放された（${FEAT_MAP[id].cond}）`, FEAT_MAP[id].route);
+    if (!this.st.halt) this.st.haltCat = 'unlock';
     this.halt(`新しい機能：${fresh.map((id) => FEAT_MAP[id].name).join('・')}`);
   }
   /** 解放の通知を閉じる（確認済みにする） */
@@ -1230,7 +1282,7 @@ export class LifeSim implements Extension {
     };
   }
   /** 入学・入社のときに友人ができる（6人まで。疎遠になると減る） */
-  private makeFriend(where: string) {
+  makeFriend(where: string) {
     const st = this.st;
     if (this.friends().length >= 6 || this.rnd() > 0.35 + st.stats.comm / 150) return;
     const p = this.mkPerson('friend', this.rnd() < 0.7 ? st.sex : st.sex === 'm' ? 'f' : 'm', Math.max(3, this.age + (this.age >= 22 ? Math.floor(between(this.r, -4, 5)) : 0)));
@@ -1259,7 +1311,7 @@ export class LifeSim implements Extension {
     if (this.rnd() < p) this.meet(w.name); else { this.h.notify('今回はいい出会いがなかった', 'neu'); this.h.changed(); }
     return null;
   }
-  private meet(where: string) {
+  meet(where: string) {
     const st = this.st, age = this.age;
     const sex = st.sex === 'm' ? 'f' : 'm';
     const a = clamp(age + Math.floor(between(this.r, -5, 6)), age < 18 ? 15 : 18, 80);
@@ -1927,9 +1979,11 @@ export class LifeSim implements Extension {
       if (a >= RULES.ADULT && !st.indep && st.edu.stage === 'done' && !st.pending) this.askIndep();
       // ライフステージの切り替わり
       if (stageOf(a).from === a && a >= 22) this.log(`${stageOf(a).name}に入った`, 'neu', false, '節目');
+      if (st.casual && st.cz && a > 0 && !st.dead) casualBirthday(this, a);
     }
     if (day % YEAR === 0) { this.homeYear(); this.schoolYear(day); if (!st.dead) { this.familyYear(day); this.ownFamilyYear(day); } }
     this.bankDay(day);
+    if (st.casual && st.cz) casualDay(this);
     if (isMonthEnd(d)) this.month(d);
     if (!st.dead) { this.checkFeatures(); if (day % 5 === 0 || isMonthEnd(d)) this.careerInbox(); }
     st.rs = this.r.s;

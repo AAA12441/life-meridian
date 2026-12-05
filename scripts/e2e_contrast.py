@@ -4,6 +4,7 @@ import sys, json
 from playwright.sync_api import sync_playwright
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:4173/'
 THEME = sys.argv[2] if len(sys.argv) > 2 else 'light'
+MODE = sys.argv[3] if len(sys.argv) > 3 else 'full'
 ROUTES = ['home', 'life', 'life-family', 'life-school', 'life-living', 'life-roadmap', 'life-timeline', 'life-records', 'inbox', 'act', 'biz', 'more', 'assets', 'bank',
   'market', 'funds', 'portfolio', 'dividend', 'advisor', 'bonds', 'estate', 'sectors', 'history', 'career', 'career-jobs', 'career-pay', 'learn', 'learn-courses',
   'casino', 'lottery', 'racing', 'news', 'world', 'calendar', 'achievements', 'settings']
@@ -35,7 +36,7 @@ bad = {}
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
-    ctx.add_init_script(f"try {{ localStorage.setItem('jinsei.theme', '{THEME}') }} catch (e) {{}}")
+    ctx.add_init_script(f"try {{ localStorage.setItem('jinsei.theme', '{THEME}'); localStorage.setItem('jinsei-sim:mode', '{MODE}') }} catch (e) {{}}")
     pg = ctx.new_page()
     pg.goto(URL + '?debug'); pg.wait_for_selector('.title-screen, .lf-birth, .lf-hero', timeout=60000)
     for _ in range(30):
@@ -47,7 +48,8 @@ with sync_playwright() as p:
         elif pg.locator('.lf-hero, .lf-end').count() and not pg.locator('.lf-birth, .title-screen').count(): break
         pg.wait_for_timeout(300)
     pg.evaluate(SETUP)
-    for r in ROUTES:
+    routes = ROUTES + (['people', 'money', 'log', 'log-goals', 'log-collection', 'jobs'] if MODE == 'casual' else [])
+    for r in routes:
         pg.goto(URL + '?debug#' + r); pg.wait_for_timeout(450)
         pg.evaluate("() => document.querySelectorAll('.toasts').forEach((e) => e.remove())")
         res = pg.evaluate(MEASURE)
@@ -57,4 +59,4 @@ total = sum(len(v) for v in bad.values())
 for r, items in bad.items():
     print(f'#{r}: {len(items)}')
     for x in items[:8]: print('   ', x)
-print(f'THEME={THEME} 画面{len(ROUTES)} 不足 {total}件')
+print(f'THEME={THEME} MODE={MODE} 画面{len(ROUTES) + (6 if MODE == "casual" else 0)} 不足 {total}件')

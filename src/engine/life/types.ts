@@ -127,6 +127,10 @@ export interface DeathInfo {
     name: string; edu: string; job: string; maxIncome: number; lifeIncome: number; lifeSpend: number; investPL: number;
     maxNet: number; finalNet: number; family: string; avgHappy: number; pref: string; cls: string; clsEnd: string; score: number; title: string;
     events: LifeLog[]; achievements: number;
+    /** 人生の特徴に応じた称号（複数。資産だけで決めない） */
+    badges?: string[];
+    /** カジュアル：達成した目標・選んだ選択肢の数 */
+    goals?: string[]; picks?: number;
   };
 }
 
@@ -137,6 +141,11 @@ export interface LifeState {
   inited?: boolean;
   /** 人生シミュレーションを止める（既存エンジンの単体テスト用。本編では使わない） */
   dormant?: boolean;
+  /** カジュアルモード（1歳ずつ進める・選択肢中心）。始めたときに決まり、途中で変わらない */
+  casual?: boolean;
+  cz?: CasualState;
+  /** 時間の一括進行を止めた理由の分類（カジュアルの早送りで、止めなくてよい出来事を見分ける） */
+  haltCat?: string | null;
   /** 世代（1=初代） */
   gen: number;
   surname: string; given: string;
@@ -199,7 +208,37 @@ export interface LifeState {
   careerSeen?: number;
 }
 
+/** カジュアルモードの状態（本格モードのセーブには無い） */
+export interface CasualState {
+  /** 今年の重点行動（最大3つ） */
+  acts: string[];
+  /** 前年の方針を続ける（毎年選び直さない） */
+  keep: boolean;
+  /** 行動を選んだ年齢 */
+  actsAge: number;
+  /** 年に1回の行動（id → 行った年齢） */
+  done: Record<string, number>;
+  /** 人生の目標（id）と、設定した年齢 */
+  goal?: string; goalAge?: number;
+  /** 達成した目標（id → 達成した年齢） */
+  goalsDone: Record<string, number>;
+  /** おまかせ投資の方針と積立プランの id */
+  policy?: string; plan?: number;
+  /** 旅行・趣味の回数、検定の合格数 */
+  travel: number; hobby: number; certs: number;
+  /** 毎年の記録（誕生日の時点） */
+  hist: { age: number; net: number; happy: number; income: number }[];
+  /** 大きな資産変動の判定用（前月の純資産・最後に止めた年齢） */
+  lastNet: number; moveAge: number;
+  /** 選んだ選択肢の数 */
+  picks: number;
+  /** 早送り中（誕生日の選択肢イベントは出さない。重要な出来事では止まる） */
+  ff?: boolean;
+}
+
 export interface BirthOpts {
+  /** カジュアルモードで始める */
+  casual?: boolean;
   mode?: LifeMode;
   sex?: 'm' | 'f';
   pref?: number;

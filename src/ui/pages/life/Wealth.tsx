@@ -3,10 +3,10 @@ import { useState } from 'preact/hooks';
 import { Building2, Coins, HardDrive, Home as HomeIcon, Landmark, PiggyBank, Rocket, ShieldCheck, TrendingUp } from 'lucide-preact';
 import { SKILL_MAP } from '../../../engine/career/skills';
 import { BIZ_MAP, BIZ_TYPES, HOME_RULES, HOUSES, HOUSE_MAP, NISA, PREFS } from '../../../engine/life/data';
-import { SLOTS, currentSlot, slotMetas } from '../../../engine/save';
+import { SLOTS, currentMode, currentSlot, slotMetas, slotOf } from '../../../engine/save';
 import { Spark } from '../../components/common';
 import { cls, yen } from '../../format';
-import { game, hrefOf, rev, switchSlot, toast } from '../../store';
+import { game, hrefOf, rev, switchSlot, switchMode, toast } from '../../store';
 import { Bar, man } from './parts';
 
 const say = (e: string | null, okMsg?: string) => { if (e) toast(e, 'neg'); else if (okMsg) toast(okMsg, 'pos'); };
@@ -230,14 +230,18 @@ export function SlotSection() {
     <section class="lf-card">
       <h2><HardDrive />セーブスロット</h2>
       <div class="lf-rows">
-        {Array.from({ length: SLOTS }, (_, i) => i + 1).map((n) => { const m = metas[n - 1]; return (
+        {Array.from({ length: SLOTS }, (_, i) => i + 1).map((no) => { const m = metas[no - 1], n = slotOf(no); return (
           <div class="lf-rowbtn">
-            <div><b>スロット{n}{n === cur && '（使用中）'}</b><div class="d">{m ? `${m.name}・${m.dead ? `享年${m.age}` : `${m.age}歳`}・${m.gen}代目・${new Date(m.savedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '空き（新しい人生を始められます）'}</div></div>
+            <div><b>{currentMode() === 'casual' ? 'カジュアル' : '本格'}スロット{no}{n === cur && '（使用中）'}</b><div class="d">{m ? `${m.name}・${m.dead ? `享年${m.age}` : `${m.age}歳`}・${m.gen}代目・${new Date(m.savedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '空き（新しい人生を始められます）'}</div></div>
             <button class={cls('btn', n === cur && 'gold')} disabled={n === cur} onClick={() => switchSlot(n)}>{n === cur ? '使用中' : '切り替える'}</button>
           </div>
         ); })}
       </div>
-      <p class="lf-note" style={{ marginTop: 8 }}>切り替えると、いまの人生を保存してから読み込み直します。スロットごとに別の人生を進められます。保存先はこの端末のブラウザ内です（公開ページでのクラウドへの複製はスロット1だけ）。</p>
+      <div class="lf-rowbtn" style={{ marginTop: 8 }}>
+        <div><b>遊び方：{currentMode() === 'casual' ? 'カジュアルモード' : '本格シミュレーションモード'}</b><div class="d">{currentMode() === 'casual' ? '本格モードは月単位で、投資・仕事・家計を細かく管理します' : 'カジュアルモードは1歳ずつ進み、選択肢を選ぶだけで遊べます（1回15〜30分）'}</div></div>
+        <button class="btn" onClick={() => { const to = currentMode() === 'casual' ? 'full' : 'casual'; if (confirm(`${to === 'casual' ? 'カジュアル' : '本格シミュレーション'}モードに切り替えます。いまの人生は保存され、戻ればまた続きから遊べます。`)) switchMode(to); }}>{currentMode() === 'casual' ? '本格モードへ' : 'カジュアルへ'}</button>
+      </div>
+      <p class="lf-note" style={{ marginTop: 8 }}>切り替えると、いまの人生を保存してから読み込み直します。スロットごとに別の人生を進められます。カジュアルモードと本格モードのセーブは別々に保存されます。保存先はこの端末のブラウザ内です（公開ページでのクラウドへの複製は本格スロット1だけ）。</p>
     </section>
   );
 }

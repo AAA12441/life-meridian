@@ -1,4 +1,5 @@
 // ホーム：年齢とライフステージで中身が変わるダッシュボード
+import { GOAL_MAP } from '../../../engine/life/casual';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ChevronDown, ChevronRight, HeartPulse, ScrollText, Sparkles, Users, Wallet } from 'lucide-preact';
 import { gameDate } from '../../../engine/calendar';
@@ -229,6 +230,8 @@ export function Death() {
   const rows: [string, string][] = [
     ['享年', `${d.age}歳（${d.cause}）`], ['出身', `${s.pref}・${s.cls}`], ['最終学歴', s.edu], ['最終職業', s.job], ['最高年収', man(s.maxIncome)], ['生涯収入', man(s.lifeIncome)], ['生涯支出', man(s.lifeSpend)],
     ['生涯投資損益', `${s.investPL >= 0 ? '+' : '−'}${man(Math.abs(s.investPL))}`], ['最大純資産', man(s.maxNet)], ['最終純資産', man(s.finalNet)], ['家族', s.family], ['平均幸福度', `${s.avgHappy}`], ['達成した実績', `${s.achievements}件`],
+    ...(s.goals ? [['達成した目標', s.goals.length ? s.goals.map((id) => GOAL_MAP[id]?.name ?? id).join('・') : 'なし'] as [string, string]] : []),
+    ...(s.picks !== undefined ? [['選んだ選択肢', `${s.picks}回`] as [string, string]] : []),
   ];
   return (
     <div class="lf">
@@ -237,6 +240,7 @@ export function Death() {
         <div style={{ display: 'grid', justifyItems: 'center', margin: '10px 0' }}><Avatar age={d.age} sex={L.sex} seed={L.born * -1 + L.pref} dead /></div>
         <div class="big">{s.name}</div>
         <p class="sub small">{s.title}</p>
+        {!!s.badges?.length && <div class="lf-badges" aria-label="称号">{s.badges.map((b) => <span class="lf-badge">{b}</span>)}</div>}
         <div class="score" style={{ marginTop: 10 }}>{s.score}<span style={{ fontSize: 14 }}> 点</span></div>
         <p class="lf-note" style={{ marginTop: 6 }}>総合評価は、平均幸福度・寿命・資産・実績から計算します（幸福度の比重がいちばん大きい）。</p>
       </section>

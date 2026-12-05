@@ -2,10 +2,11 @@ import { signal } from '@preact/signals';
 import { newsImpact, type NewsImpact } from '../engine/newsImpact';
 import { Game, newState, type GameEvent } from '../engine/game';
 import { RANKS } from '../engine/data';
-import { loadGame, loadSettings, saveGame, saveLocalSync, saveSettings, clearSave, serialize, deserialize, setCloudStore, hasCloud, currentSlot, setSlot } from '../engine/save';
+import { loadGame, loadSettings, saveGame, saveLocalSync, saveSettings, clearSave, serialize, deserialize, setCloudStore, hasCloud, currentSlot, setSlot, setMode, currentMode, type PlayMode } from '../engine/save';
 import { connectCloud } from './cloud';
 import type { Difficulty, Settings } from '../engine/types';
 import type { BirthOpts, DeathInfo } from '../engine/life/types';
+import { STAGE_NAME, daysToBirthday, nextStageAge } from '../engine/life/casual';
 import { sfx } from './sfx';
 import { SCENARIOS } from '../engine/wx/scenarios';
 
@@ -196,8 +197,15 @@ export function cycleAutoSpeed() {
 }
 
 /** ゲーム内の時間を days 日進める（1か月＝20日）。advance() の本体 */
-export async function advanceDays(days: number, label: string): Promise<boolean> {
+/**
+ * カジュアルの早送りで止めなくてよい出来事（誕生日・人脈・子どもの節目）。
+ * 進学・受験・就職・結婚・転職・病気・大きな資産変動・機能の解放・退職・死亡・選択肢では止まる
+ */
+const SOFT_HALT = new Set(['節目', '人脈', '子育て', '日常', '資格', '暮らし', '恋愛']);
+export async function advanceDays(days: number, label: string, opt: { soft?: boolean; ff?: boolean } = {}): Promise<boolean> {
   if (advancing.value || advanceBlock()) return false;
+  const cz = game.s.life?.cz;
+  if (cz) cz.ff = !!opt.ff;
   const total = Math.max(1, Math.round(days));
   cancelAdvance = false;
   game.s.life!.halt = null;
@@ -211,13 +219,15 @@ export async function advanceDays(days: number, label: string): Promise<boolean>
       for (let i = 0; i < TICKS_DAY; i++) game.step();
       done++;
       const L = game.s.life!;
-      if (L.halt || L.pending || L.dead) { halted = L.halt ?? L.pending?.title ?? null; L.halt = null; break outer; }
+      if (L.halt && opt.soft && !L.pending && !L.dead && !L.newFeats?.length && SOFT_HALT.has(L.haltCat ?? '')) { L.halt = null; L.haltCat = null; }
+      if (L.halt || L.pending || L.dead) { halted = L.halt ?? L.pending?.title ?? null; L.halt = null; L.haltCat = null; break outer; }
       if (cancelAdvance) break;
       const now = performance.now();
       if (now - last > 40) { advancing.value = { done, total, label }; await yieldUi(); last = performance.now(); }
     }
   } finally {
     stepping = false;
+    if (cz) cz.ff = false;
     advancing.value = null;
     game.s.life!.halt = null;
     haltNote.value = halted;
@@ -239,7 +249,8 @@ export function toggleAuto() {
     autoTimer = null;
     if (!autoPlay.value) return;
     const sp = AUTO_SPEEDS.find((s) => s.id === autoSpeed.value) ?? AUTO_SPEEDS[1];
-    const ok = await advanceDays(sp.days, '自動進行');
+    // カジュアル：1歳ずつ（誕生日ごとに一息つく）。止めなくてよい出来事では止めない
+    const ok = isCasual() ? await advanceDays(daysToBirthday(game.life, 1), 'おまかせ自動進行', { soft: true, ff: true }) : await advanceDays(sp.days, '自動進行');
     const pause = (AUTO_SPEEDS.find((s) => s.id === autoSpeed.value) ?? sp).pause;
     if (ok && autoPlay.value && !advanceBlock()) autoTimer = setTimeout(run, pause); else stopAuto();
   };
@@ -285,6 +296,32 @@ export async function continueAsChild(id: number): Promise<string | null> {
   navigate('/');
   return null;
 }
+// ===== 共通の実績コレクション（カジュアル・本格・すべてのスロットで共有。この端末のブラウザに保存） =====
+const COLLECTION_KEY = 'jinsei-sim:collection';
+export interface Collection { ach: Record<string, number>; badges: Record<string, number>; goals: Record<string, number>; lives: number }
+function loadCollection(): Collection {
+  try { const v = JSON.parse(localStorage.getItem(COLLECTION_KEY) ?? 'null'); if (v && typeof v === 'object') return { ach: v.ach ?? {}, badges: v.badges ?? {}, goals: v.goals ?? {}, lives: v.lives ?? 0 }; } catch { /* noop */ }
+  return { ach: {}, badges: {}, goals: {}, lives: 0 };
+}
+export const collection = signal<Collection>(loadCollection());
+/** いまの人生の実績・称号・目標をコレクションに加える（増えるだけ。消えない） */
+export function updateCollection() {
+  const s = game?.s; if (!s) return;
+  const c = collection.value;
+  let changed = false;
+  const now = Date.now();
+  for (const id of Object.keys(s.achievements ?? {})) if (!c.ach[id]) { c.ach[id] = now; changed = true; }
+  for (const id of Object.keys(s.life?.cz?.goalsDone ?? {})) if (!c.goals[id]) { c.goals[id] = now; changed = true; }
+  const L = s.life;
+  if (L?.dead && !L.flags.collected) {
+    L.flags.collected = 1; c.lives++;
+    for (const b of L.dead.sum.badges ?? []) c.badges[b] = (c.badges[b] ?? 0) + 1;
+    changed = true;
+  }
+  if (!changed) return;
+  collection.value = { ...c };
+  try { localStorage.setItem(COLLECTION_KEY, JSON.stringify(c)); } catch { /* noop */ }
+}
 export function clearLegacy() { legacy.value = []; try { localStorage.removeItem(LEGACY_KEY); } catch { /* noop */ } }
 
 export function setSettings(patch: Partial<Settings>) {
@@ -308,7 +345,7 @@ export function toggleFavorite(id: string) {
 
 // ===== 保存 =====
 let saveTimer: ReturnType<typeof setInterval> | null = null;
-export async function saveNow() { if (tabInactive.value || advancing.peek() || needBirth.peek()) return false; return saveGame(game.s); }
+export async function saveNow() { if (tabInactive.value || advancing.peek() || needBirth.peek()) return false; try { updateCollection(); } catch { /* noop */ } return saveGame(game.s); }
 
 // ===== 複数タブ：同じセーブを同時に進めない =====
 // 以前は2つのタブがそれぞれ時間を進めて5秒ごとに保存し、後から保存した方が他方の進行（売買・購入など）を上書きしていた。
@@ -402,6 +439,40 @@ export function navigate(path: string) {
   onRoute(prev, path);
 }
 
+// ===== カジュアルモード =====
+export const isCasual = () => !!game?.s?.life?.casual;
+/** n 歳分進める（次の誕生日まで＋(n−1)年） */
+export function ageUp(n = 1) {
+  if (!game.s.life || game.s.life.dead) return;
+  const days = daysToBirthday(game.life, n);
+  void advanceDays(days, n === 1 ? '1歳' : `${n}歳分`, { soft: true, ff: n > 1 });
+}
+/** 次のライフステージの始まり（の誕生日）まで */
+export function toNextStage(): { age: number; name: string } | null {
+  const a = nextStageAge(game.life.age);
+  return a === null ? null : { age: a, name: STAGE_NAME[a] ?? `${a}歳` };
+}
+export function advanceToStage() {
+  const n = toNextStage();
+  if (n) void advanceDays(daysToBirthday(game.life, n.age - game.life.age), `${n.name}まで`, { soft: true, ff: true });
+}
+/** 次の重要イベント（試験・入学・出産予定・年金など）まで */
+export function advanceToImportant() {
+  const m = nextMilestone();
+  if (m) void advanceDays(m.days, `「${m.label}」まで`, { soft: true, ff: true });
+}
+
+/** 遊び方（モード）を切り替える：いまの人生を保存してから読み込み直す（セーブは別々） */
+export function switchMode(m: PlayMode) {
+  if (m === currentMode()) return;
+  stopAdvance();
+  try { if (!needBirth.peek() && !tabInactive.value) saveLocalSync(game.s); } catch { /* noop */ }
+  setMode(m);
+  tabInactive.value = true;
+  location.reload();
+}
+export { currentMode };
+
 export async function newGame(difficulty: Difficulty, scenario?: string, birth: BirthOpts = {}, seed?: number) {
   stopAdvance();
   haltNote.value = null;
@@ -431,6 +502,9 @@ export function exportSave(): string { return serialize(game.s); }
 
 export async function importSave(text: string) {
   const st = deserialize(text);
+  // モードの違うセーブは読み込まない（カジュアルと本格のセーブを混ぜない）
+  const casual = !!st.life?.casual;
+  if (casual !== (currentMode() === 'casual')) throw new Error(casual ? 'これはカジュアルモードのセーブです。タイトル画面でカジュアルモードを選んでから読み込んでください' : 'これは本格モードのセーブです。タイトル画面で本格モードを選んでから読み込んでください');
   attach(new Game(st));
   await saveNow();
   toast('セーブデータを読み込みました', 'pos');

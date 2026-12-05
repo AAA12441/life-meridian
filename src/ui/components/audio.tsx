@@ -9,7 +9,8 @@ import { ambience } from '../../audio/ambience';
 import { play } from '../../audio/sounds';
 import { voice } from '../../audio/voice';
 import { setTitle } from '../../audio/bind';
-import { game, navigate } from '../store';
+import { game, navigate, switchMode } from '../store';
+import { currentMode, slotMetas } from '../../engine/save';
 import { gameDate, yen } from '../format';
 import { Toggle } from './common';
 
@@ -33,8 +34,8 @@ export function TitleScreen() {
   const gd = gameDate(game.day);
   const start = (withSound: boolean) => {
     audio.setSettings({ asked: true, muteAll: !withSound });
-    if (withSound) { toMenu(); play('ui.confirm'); }
-    else closeTitle();
+    // 音のあり・なしに関係なく、遊び方（モード）を選ぶメニューへ
+    toMenu(); if (withSound) play('ui.confirm');
   };
   return (
     <div class="title-screen" role="dialog" aria-modal="true" aria-label="タイトル"
@@ -61,11 +62,12 @@ export function TitleScreen() {
         {st === 'tap' && <p class="ts-tap">画面をタップしてスタート</p>}
         {st === 'menu' && (
           <div class="ts-panel">
-            <p class="small sub">{game.day > 0 ? `続きから：${game.life.name}（${game.life.age}歳）・${gd.year}年目 ${gd.month}月・現金 ${yen(game.s.cash)}` : '新しい人生が始まります'}</p>
+            <p class="small sub">{game.day > 0 ? `続きから（${currentMode() === 'casual' ? 'カジュアル' : '本格シミュレーション'}）：${game.life.name}（${game.life.age}歳）・${gd.year}年目 ${gd.month}月・現金 ${yen(game.s.cash)}` : `新しい人生が始まります（${currentMode() === 'casual' ? 'カジュアル' : '本格シミュレーション'}）`}</p>
             <div class="row wrap" style={{ justifyContent: 'center', marginTop: 12, gap: 10 }}>
               <button class="btn gold lg" onClick={() => { play('ui.confirm'); closeTitle(); }} autoFocus>{game.day > 0 ? 'ゲームを再開' : 'ゲームを始める'}</button>
               <button class="btn lg" onClick={() => { if (performance.now() - menuAt < 400) return; closeTitle(); navigate('/settings'); }}>サウンド設定</button>
             </div>
+            <ModeSelect onPick={() => closeTitle()} />
             <label class="row tiny sub" style={{ justifyContent: 'center', marginTop: 14, gap: 8 }}>
               <Toggle checked={!audioSettings.value.titleScreen} onChange={(v) => audio.setSettings({ titleScreen: !v })} label="次回からタイトル画面を表示しない" />
               次回からタイトル画面を表示しない
@@ -74,6 +76,30 @@ export function TitleScreen() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// ===== 遊び方（モード）の選択：違いと目安の時間。セーブはモードごとに別 =====
+const MODES_INFO = [
+  { id: 'casual' as const, name: 'カジュアルモード', time: '1回の人生 15〜30分', points: ['「1歳 年を取る」で1年ずつ進む', '選択肢を選ぶだけで人生が決まる', '給与・税金・生活費・投資は自動', '初心者向け・説明書なしで遊べる'] },
+  { id: 'full' as const, name: '本格シミュレーションモード', time: '1回の人生 数時間〜', points: ['月単位で時間を進める', '投資・仕事・教育・家計を細かく管理', '株式・不動産・起業でじっくり資産形成', 'これまでのセーブはこちら'] },
+];
+function ModeSelect({ onPick }: { onPick: () => void }) {
+  const cur = currentMode();
+  return (
+    <div class="ts-modes" role="group" aria-label="遊び方を選ぶ">
+      <p class="tiny sub" style={{ margin: '14px 0 6px' }}>遊び方を選ぶ（セーブはモードごとに別々です）</p>
+      {MODES_INFO.map((m) => {
+        const meta = slotMetas(m.id).find(Boolean);
+        return (
+          <button class={`ts-mode${cur === m.id ? ' on' : ''}`} aria-pressed={cur === m.id} onClick={() => { play('ui.confirm'); if (cur === m.id) onPick(); else switchMode(m.id); }}>
+            <b>{m.name}</b><span class="time">{m.time}</span>
+            <ul>{m.points.map((x) => <li>{x}</li>)}</ul>
+            <span class="go">{cur === m.id ? 'いま選ばれています（タップで開始）' : meta ? `このモードの続き：${meta.name}（${meta.dead ? `享年${meta.age}` : `${meta.age}歳`}）` : 'このモードで新しく始める'}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

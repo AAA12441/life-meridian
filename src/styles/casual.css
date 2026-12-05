@@ -1,0 +1,254 @@
+/* =========================================================================
+   カジュアルモード：本格モードと同じ暖色（クリーム・テラコッタ・琥珀）に、暖かいパステルの差し色。大きく押しやすいボタン
+   html.casual（カジュアルの人生を開いているとき）。本格モードの配色（暖色）はそのまま
+   文字の色は背景との比 4.5:1 以上（tests/contrast・scripts/e2e_contrast.py で検査）
+   ========================================================================= */
+/* 基本の色は本格モードと同じ暖色（theme.css の html.light）。カジュアルはパステルの差し色を足す */
+html.casual.light {
+  --mint: #E3F1DF; --peach: #FFE1D6; --sky: #FDE9D8; --lilac: #F8E1E7; --pink: #FFE0EB; --lemon: #FFF2C7;
+  --shadow: 0 1px 2px rgba(70, 45, 20, 0.05), 0 6px 18px rgba(70, 45, 20, 0.07);
+}
+html.casual.light body { background: linear-gradient(180deg, #FBF6EF, #FCF1E6 60%, #FBF3EE); background-attachment: fixed; }
+
+.cz { display: grid; gap: 12px; padding-bottom: 150px; max-width: 760px; margin: 0 auto; }
+.cz-head h1 { font-size: 22px; margin: 2px 0 2px; }
+.cz-head p { font-size: 12.5px; color: var(--sub); }
+.cz-card { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 14px; box-shadow: var(--shadow); color: inherit; }
+.cz-card > h2 { display: flex; align-items: center; gap: 7px; font-size: 15px; margin-bottom: 8px; }
+.cz-card > h2 svg { width: 18px; height: 18px; color: var(--gold); }
+.cz-card > h2 .cnt { margin-left: auto; font-size: 12px; color: var(--sub); font-family: var(--mono); }
+.cz-note { font-size: 12px; color: var(--sub); line-height: 1.6; }
+.cz-ok { font-size: 12.5px; color: var(--up); font-weight: 700; margin-bottom: 6px; }
+.cz-more { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-top: 8px; font-size: 12.5px; font-weight: 700; color: var(--gold); }
+.cz-more svg { width: 16px; height: 16px; }
+
+/* 主人公（年齢で背景が変わる） */
+.cz-hero { display: grid; grid-template-columns: 132px 1fr; gap: 14px; align-items: center; padding: 16px; border-radius: 24px; border: 1px solid var(--line); box-shadow: var(--shadow);
+  background: linear-gradient(135deg, var(--sky), #FFFFFF 70%); position: relative; overflow: hidden; }
+.cz-hero::after { content: ''; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); }
+.cz-hero.band-baby, .cz-hero.band-toddler { background: linear-gradient(135deg, var(--pink), #FFFFFF 75%); }
+.cz-hero.band-kid, .cz-hero.band-elem { background: linear-gradient(135deg, var(--lemon), #FFFFFF 75%); }
+.cz-hero.band-jhs, .cz-hero.band-hs { background: linear-gradient(135deg, var(--mint), #FFFFFF 75%); }
+.cz-hero.band-univ, .cz-hero.band-young { background: linear-gradient(135deg, var(--sky), #FFFFFF 75%); }
+.cz-hero.band-mid { background: linear-gradient(135deg, var(--lilac), #FFFFFF 75%); }
+.cz-hero.band-senior { background: linear-gradient(135deg, var(--peach), #FFFFFF 75%); }
+.cz-av { display: grid; place-items: center; position: relative; z-index: 1; }
+.cz-av svg, .cz-av > * { max-width: 132px; }
+.cz-who { position: relative; z-index: 1; min-width: 0; }
+.cz-who .nm { font-size: 14px; font-weight: 700; color: var(--sub); }
+.cz-who .gen { margin-left: 6px; font-size: 11px; padding: 0 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.8); }
+.cz-who .age { line-height: 1; margin: 4px 0 6px; }
+.cz-who .age b { font-size: 52px; font-weight: 800; letter-spacing: -0.02em; }
+.cz-who .role { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+
+/* 4つの指標 */
+.cz-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 560px) { .cz-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.cz-stat { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; padding: 10px 12px 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
+.cz-stat .k { font-size: 12px; color: var(--sub); font-weight: 600; }
+.cz-stat b { font-size: 18px; }
+.cz-stat i { position: absolute; left: 12px; right: 12px; bottom: 6px; height: 5px; border-radius: 999px; max-width: calc(100% - 24px); }
+.cz-stat.mint svg { color: #2B7046; } .cz-stat.mint i { background: #4E9A5F; }
+.cz-stat.peach svg { color: #C6593A; } .cz-stat.peach i { background: #F28B6B; }
+.cz-stat.sky svg { color: #7E5400; } .cz-stat.sky i { background: #F2B544; }
+.cz-stat.lilac svg { color: #A8465E; } .cz-stat.lilac i { background: #D98399; }
+
+/* お金 */
+.cz-money { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cz-money.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 560px) { .cz-money.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.cz-money > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
+.cz-money span { font-size: 11.5px; color: var(--sub); }
+.cz-money b { font-size: 15px; overflow-wrap: anywhere; }
+.cz-money b.pos { color: var(--up); } .cz-money b.neg { color: var(--down); }
+
+/* 目標・重点行動のカード（行全体がリンク） */
+.cz-goal, .cz-acts { display: grid; grid-template-columns: 26px 1fr 18px; gap: 10px; align-items: center; min-height: 64px; }
+.cz-goal > svg, .cz-acts > svg { width: 22px; height: 22px; color: var(--gold); }
+.cz-goal > svg:last-child, .cz-acts > svg:last-child { width: 18px; height: 18px; color: var(--sub); }
+.cz-goal .t, .cz-acts .t { font-size: 14px; font-weight: 700; }
+.cz-goal .d, .cz-acts .d { font-size: 12px; color: var(--sub); overflow-wrap: anywhere; }
+.cz-prog { height: 8px; border-radius: 999px; background: var(--panel-3); overflow: hidden; margin: 6px 0 4px; }
+.cz-prog.sm { height: 6px; margin: 4px 0 2px; }
+.cz-prog.big { height: 10px; margin: 8px 0; }
+.cz-prog i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #F2B544, #B9552F); transition: width 0.2s; }
+.cz-prog i.idle { background-image: linear-gradient(90deg, var(--panel-3), #F2B544, var(--panel-3)); background-size: 200% 100%; animation: lf-slide 1.4s linear infinite; }
+html.reduce-motion .cz-prog i.idle { animation: none; }
+
+/* アドバイザー */
+.cz-adv { margin: 0; padding: 0; display: grid; gap: 6px; }
+.cz-adv li { list-style: none; }
+.cz-adv a, .cz-adv li > div { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 9px 10px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line); color: inherit; min-height: 48px; }
+.cz-adv .tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--sky); color: #8E3A18; white-space: nowrap; }
+.cz-adv li.warn .tag { background: var(--peach); color: #A83F22; }
+.cz-adv li.pos .tag { background: var(--mint); color: #2B7046; }
+.cz-adv .x { font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.cz-adv svg { width: 16px; height: 16px; color: var(--sub); }
+
+/* 行動のタイル */
+.cz-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 560px) { .cz-quick { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cz-tile { display: grid; justify-items: start; gap: 3px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel-2); text-align: left; cursor: pointer; min-height: 92px; color: inherit; transition: transform 0.08s; }
+.cz-tile:active:not(:disabled) { transform: scale(0.97); }
+.cz-tile .ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: var(--sky); color: #8E3A18; }
+.cz-tile b { font-size: 13.5px; }
+.cz-tile .d { font-size: 11.5px; color: var(--sub); line-height: 1.45; overflow-wrap: anywhere; }
+.cz-tile.used { opacity: 0.55; }
+.cz-tile:nth-child(4n+2) .ic { background: var(--mint); color: #2B7046; }
+.cz-tile:nth-child(4n+3) .ic { background: var(--peach); color: #A83F22; }
+.cz-tile:nth-child(4n) .ic { background: var(--lilac); color: #A8465E; }
+
+/* 最近の出来事 */
+.cz-log { margin: 0; padding: 0; display: grid; gap: 4px; }
+.cz-log li { list-style: none; display: grid; grid-template-columns: 38px 1fr; gap: 8px; font-size: 12.5px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+.cz-log li:last-child { border-bottom: 0; }
+.cz-log .a { color: var(--sub); font-family: var(--mono); font-size: 11.5px; }
+.cz-log li.big .t { font-weight: 700; }
+.cz-log li.gold .t { color: #8E3A18; } .cz-log li.neg .t { color: var(--down); }
+
+/* ＋1歳（画面の下、片手で押せる位置） */
+.cz-bar { position: sticky; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 20; padding: 10px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(70, 45, 20, 0.16); }
+@media (min-width: 901px) { .cz-bar { bottom: 12px; } }
+.cz-bar-row { display: grid; grid-template-columns: 1fr 72px; gap: 8px; }
+.cz-age { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 16px; border: 0; border-radius: 18px; cursor: pointer; text-align: left; color: #FFFFFF;
+  background: linear-gradient(135deg, #B9552F, #9C4421); box-shadow: 0 6px 16px rgba(185, 85, 47, 0.35); transition: transform 0.08s, filter 0.15s; -webkit-tap-highlight-color: transparent; }
+.cz-age:active:not(:disabled) { transform: scale(0.97); }
+.cz-age:hover:not(:disabled) { filter: brightness(1.05); }
+.cz-age .pl { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: rgba(255, 255, 255, 0.24); flex: none; }
+.cz-age .t { display: grid; min-width: 0; }
+.cz-age b { font-size: 18px; letter-spacing: 0.02em; }
+.cz-age small { font-size: 11.5px; opacity: 0.95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cz-ff { display: grid; place-items: center; align-content: center; gap: 2px; min-height: 64px; border-radius: 18px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); cursor: pointer; }
+.cz-ff svg { color: var(--gold); }
+.cz-ff small { font-size: 11px; font-weight: 700; color: var(--sub); }
+.cz-age:disabled, .cz-ff:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.cz-halt { font-size: 12px; color: #8E3A18; font-weight: 600; margin: 0 4px 8px; overflow-wrap: anywhere; }
+.cz-block { font-size: 12px; color: var(--sub); margin: 6px 4px 0; }
+.cz-run-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.cz-run-top span { color: var(--sub); font-family: var(--mono); }
+.cz-run-btns { display: flex; gap: 8px; }
+.cz-stop { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font-weight: 700; cursor: pointer; }
+
+/* 早送りのシート（下から出る） */
+.cz-sheet-bg { align-items: flex-end; }
+.cz-sheet { width: min(520px, 100%); background: var(--panel); border-radius: 24px 24px 0 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 8px; box-shadow: 0 -10px 30px rgba(70, 45, 20, 0.18); animation: cz-up 0.2s ease; }
+@keyframes cz-up { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.cz-sheet h2 { font-size: 16px; }
+.cz-opt { display: grid; gap: 2px; text-align: left; padding: 12px 14px; min-height: 56px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; color: inherit; }
+.cz-opt b { font-size: 14.5px; } .cz-opt span { font-size: 12px; color: var(--sub); }
+.cz-opt:disabled { opacity: 0.5; }
+
+/* 年間の重点行動 */
+.cz-acts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+@media (min-width: 620px) { .cz-acts-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cz-act { display: grid; justify-items: start; gap: 3px; padding: 12px; border-radius: 16px; border: 2px solid var(--line); background: var(--panel-2); text-align: left; cursor: pointer; color: inherit; min-height: 110px; }
+.cz-act .ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--sky); color: #8E3A18; }
+.cz-act b { font-size: 13.5px; }
+.cz-act .good { font-size: 11px; color: var(--up); line-height: 1.4; }
+.cz-act .bad { font-size: 11px; color: var(--down); line-height: 1.4; }
+.cz-act.on { border-color: #B9552F; background: #FDF3EA; box-shadow: 0 0 0 3px rgba(185, 85, 47, 0.15); }
+.cz-act.on .ic { background: #B9552F; color: #FFFFFF; }
+.cz-keep { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 12.5px; }
+.cz-keep input { width: 20px; height: 20px; accent-color: #B9552F; }
+
+/* リンクの一覧 */
+.cz-links { display: grid; }
+.cz-links a, .cz-links button { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left; }
+.cz-links > :last-child { border-bottom: 0; }
+.cz-links svg { width: 16px; height: 16px; color: var(--sub); }
+
+/* 求人 */
+.cz-jobs { display: grid; gap: 10px; }
+.cz-job { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 12px; display: grid; gap: 6px; box-shadow: var(--shadow); }
+.cz-job.ng { opacity: 0.8; }
+.cz-job .top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.cz-job .top b { font-size: 15px; }
+.cz-job .ty { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--sky); color: #8E3A18; white-space: nowrap; }
+.cz-job .co { font-size: 12px; color: var(--sub); }
+.cz-job .nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; }
+.cz-job .nums > div { display: flex; justify-content: space-between; gap: 6px; font-size: 12.5px; }
+.cz-job .nums span { color: var(--sub); }
+.cz-job .dots { letter-spacing: 1px; color: #A8461F; font-size: 11px; }
+.cz-job .ok { font-size: 12px; color: var(--up); }
+.cz-job .need { font-size: 12px; color: var(--down); overflow-wrap: anywhere; }
+.cz-btn { min-height: 46px; border-radius: 14px; border: 0; background: #B9552F; color: #FFFFFF; font-weight: 700; font-size: 14px; cursor: pointer; padding: 0 16px; }
+.cz-btn.wide { width: 100%; margin-top: 8px; }
+.cz-btn:disabled { background: var(--panel-3); color: var(--sub); cursor: not-allowed; }
+.cz-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
+.cz-row .d { font-size: 12px; color: var(--sub); }
+
+/* 人間関係 */
+.cz-people { display: grid; gap: 8px; }
+.cz-person { display: grid; grid-template-columns: 48px 1fr; gap: 10px; align-items: center; }
+.cz-person > div:last-child { display: grid; min-width: 0; }
+.cz-person b { font-size: 13.5px; }
+.cz-person span { font-size: 11.5px; color: var(--sub); }
+
+/* おまかせ投資 */
+.cz-pols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 620px) { .cz-pols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cz-pol { display: grid; justify-items: start; gap: 3px; padding: 12px; border-radius: 16px; border: 2px solid var(--line); background: var(--panel-2); text-align: left; cursor: pointer; color: inherit; }
+.cz-pol .ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--mint); color: #2B7046; }
+.cz-pol b { font-size: 13.5px; }
+.cz-pol .risk { font-size: 11px; color: #A83F22; letter-spacing: 1px; }
+.cz-pol .d { font-size: 11.5px; color: var(--sub); line-height: 1.45; }
+.cz-pol.on { border-color: #B9552F; background: #FDF3EA; }
+.cz-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cz-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 42px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font-weight: 700; font-size: 13px; cursor: pointer; }
+.cz-chip.on { background: #B9552F; border-color: #B9552F; color: #FFFFFF; }
+.cz-chip.ghost { background: none; color: var(--sub); }
+.cz-input { flex: 1 1 160px; min-height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); font-size: 16px; }
+
+/* 記録 */
+.cz-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 16px; background: var(--panel-3); }
+.cz-tabs a { display: grid; place-items: center; min-height: 40px; border-radius: 12px; font-size: 13px; font-weight: 700; color: var(--sub); }
+.cz-tabs a.on { background: var(--panel); color: #8E3A18; box-shadow: 0 1px 4px rgba(70, 45, 20, 0.12); }
+.cz-tl { margin: 0; padding: 0 0 0 4px; display: grid; gap: 10px; }
+.cz-tl > li { list-style: none; display: grid; grid-template-columns: 48px 1fr; gap: 8px; position: relative; }
+.cz-tl > li::before { content: ''; position: absolute; left: 22px; top: 22px; bottom: -12px; width: 2px; background: var(--line); }
+.cz-tl > li:last-child::before { display: none; }
+.cz-tl .age { position: relative; z-index: 1; display: grid; place-items: center; width: 44px; height: 24px; border-radius: 999px; background: var(--sky); color: #8E3A18; font-size: 12px; font-weight: 800; }
+.cz-tl .evs { display: grid; gap: 4px; }
+.cz-tl .ev { display: grid; grid-template-columns: 26px 1fr; gap: 6px; align-items: start; font-size: 12.5px; line-height: 1.5; }
+.cz-tl .ev .ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; background: var(--panel-3); color: #A8461F; }
+.cz-tl .ev.gold .ic { background: var(--lemon); color: #7E5400; }
+.cz-tl .ev.neg .ic { background: var(--peach); color: #A83F22; }
+.cz-tl .ev.pos .ic { background: var(--mint); color: #2B7046; }
+.cz-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 620px) { .cz-goals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cz-goalc { display: grid; justify-items: start; gap: 3px; padding: 12px; border-radius: 16px; border: 2px solid var(--line); background: var(--panel-2); text-align: left; cursor: pointer; color: inherit; }
+.cz-goalc .ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--lilac); color: #A8465E; }
+.cz-goalc b { font-size: 13.5px; }
+.cz-goalc .d { font-size: 11.5px; color: var(--sub); line-height: 1.45; }
+.cz-goalc .st { font-size: 11.5px; font-weight: 700; color: #8E3A18; }
+.cz-goalc .cz-prog { width: 100%; }
+.cz-goalc.on { border-color: #B9552F; background: #FDF3EA; }
+.cz-goalc.done .st { color: var(--up); }
+.cz-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.cz-badge, .lf-badge { display: inline-flex; align-items: center; gap: 3px; padding: 4px 10px; border-radius: 999px; background: var(--lemon, #FFF2C7); color: #6E4A00; font-size: 12px; font-weight: 700; border: 1px solid #F2D58A; }
+.cz-badge small { font-weight: 600; }
+.lf-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
+.cz-achs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.cz-ach { display: grid; gap: 1px; padding: 8px 10px; border-radius: 12px; background: var(--panel-3); }
+.cz-ach b { font-size: 12.5px; color: var(--sub); }
+.cz-ach span { font-size: 11px; color: var(--sub); }
+.cz-ach.on { background: var(--lemon, #FFF2C7); }
+.cz-ach.on b { color: var(--text); }
+.cz-past { margin: 0; padding: 0; display: grid; gap: 4px; }
+.cz-past li { list-style: none; display: grid; font-size: 12.5px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.cz-past span { color: var(--sub); font-size: 11.5px; }
+
+/* 出生・タイトルのモード選択 */
+.cz-intro p { font-size: 13px; line-height: 1.7; }
+.cz-intro ul { margin: 8px 0 0 18px; font-size: 12.5px; line-height: 1.8; }
+.ts-modes { display: grid; gap: 8px; margin-top: 4px; text-align: left; }
+.ts-mode { display: grid; gap: 4px; padding: 12px 14px; border-radius: 16px; border: 2px solid var(--line-2); background: var(--panel); color: var(--text); cursor: pointer; text-align: left; }
+.ts-mode b { font-size: 15px; }
+.ts-mode .time { font-size: 12px; font-weight: 700; color: var(--gold); }
+.ts-mode ul { margin: 2px 0 0 18px; font-size: 12px; color: var(--sub); line-height: 1.6; }
+.ts-mode .go { font-size: 12px; font-weight: 700; color: var(--gold-2); }
+.ts-mode.on { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-dim); }
+
+/* カジュアルの下部ナビ（5つ） */
+.cz-nav a { position: relative; }
+html.casual .sub-nav { display: none !important; }

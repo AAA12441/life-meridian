@@ -1,3 +1,4 @@
+import { casualOp, checkGoals } from './life/casualOps';
 import { ACHIEVEMENTS } from './achievements';
 import { DAILY_BUY_SHARE, DAILY_SELL_SHARE, DAYS_PER_QUARTER, DAYS_PER_YEAR, TAX_RATE, DIFFICULTY, MAX_OWNERSHIP, RANKS, TRADE_UNIT, START_CASH, TICKS_PER_DAY, rankIndexFor } from './data';
 import {
@@ -34,7 +35,7 @@ import type { CountryId, IndustryId } from './wx/types';
 import { LifeSim, newLife, type LifeHost } from './life/sim';
 import type { BirthOpts } from './life/types';
 
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19; // v19：カジュアルモード（life.casual・life.cz・死亡時の称号）。旧セーブは本格モードとしてそのまま読める
 export const MAX_TRADES = 500;
 export const MAX_CASINO = 500;
 export const MAX_ASSET_POINTS = 720;
@@ -266,6 +267,8 @@ export class Game {
       investPL: () => g.investmentPL(),
       achievementCount: () => Object.keys(g.s.achievements).length,
       resetCareer,
+      cz: (op, arg) => casualOp(g, op, arg),
+      goalCheck: () => checkGoals(g),
       cycle: () => (['bust', 'recession', 'crisis'].includes(g.s.economy.state) ? 'recession' : ['boom', 'bubble'].includes(g.s.economy.state) ? 'boom' : 'normal'),
     };
     this.life = new LifeSim(lh);

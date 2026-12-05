@@ -8,7 +8,7 @@ import {
 import { RANKS } from '../engine/data';
 import { SPEEDS, type GameSpeed } from '../engine/types';
 import { CYCLES } from '../engine/data';
-import { goBack, game, rev, route, navigate, hrefOf, settings, setSettings, toasts, dismissToast, rankUp, bankrupt, newGame, tabInactive } from './store';
+import { isCasual, goBack, game, rev, route, navigate, hrefOf, settings, setSettings, toasts, dismissToast, rankUp, bankrupt, newGame, tabInactive } from './store';
 import { CountUp, Modal, isMobile } from './components/common';
 import { cls, elapsedLabel, gameDate, signedYen, tone, yen, shortYen, fitYen } from './format';
 import { sfx } from './sfx';
@@ -47,6 +47,7 @@ import { Birth } from './pages/life/Birth';
 import { Decision, Locked } from './pages/life/parts';
 import { BankPage, BizPage } from './pages/life/Wealth';
 import { BellButton, Inbox, UnlockModal } from './pages/life/Features';
+import { CASUAL_NAV, CasualAct, CasualHome, CasualJobs, CasualLog, CasualMoney, CasualNav, CasualPeople, casualSection } from './pages/casual/Casual';
 import { Celebrate, KidMoney } from './pages/life/extras';
 
 const NAV = [
@@ -139,7 +140,13 @@ function Sidebar() {
         <BrandMark />
         <div><div class="brand-name">MERIDIAN LIFE</div><div class="brand-sub">人生と資産のシミュレーション</div></div>
       </a>
-      {NAV.filter((g) => g.items.some((it) => !game.life.lock(it.path))).map((g) => (
+      {isCasual() && (
+        <>
+          <div class="nav-group">カジュアルモード</div>
+          {CASUAL_NAV.map((it) => { const on = casualSection(cur) === it.sec; return <a href={hrefOf(it.path)} class={cls('nav-item', on && 'active')} aria-current={on ? 'page' : undefined}>{it.label}</a>; })}
+        </>
+      )}
+      {!isCasual() && NAV.filter((g) => g.items.some((it) => !game.life.lock(it.path))).map((g) => (
         <>
           <div class="nav-group">{g.group}</div>
           {g.items.filter((it) => !game.life.lock(it.path)).map((it) => (
@@ -217,7 +224,7 @@ function TopBar() {
 const TAB_ROOT: Record<string, string> = { home: '/', life: '/life', act: '/act', invest: '/assets', more: '/more' };
 function BackButton() {
   const cur = route.value;
-  const root = TAB_ROOT[sectionOf(cur)];
+  const root = isCasual() ? (CASUAL_NAV.find((x) => x.sec === casualSection(cur))?.path ?? '/') : TAB_ROOT[sectionOf(cur)];
   if (cur === root || cur === '/') return null;
   return <button class="tb-back" onClick={() => goBack(root)} aria-label="戻る"><ChevronLeft /></button>;
 }
@@ -327,6 +334,7 @@ function BottomNav() {
     { path: '/more', label: 'その他', icon: Menu, on: sec === 'more' },
   ];
   const unread = game.life?.unread() ?? 0;
+  if (isCasual()) return <CasualNav cur={cur} badge={!!(game.s.life?.pending || game.s.life?.newFeats?.length)} />;
   return (
     <>
       <SubNav />
@@ -404,10 +412,19 @@ function OtherTab() {
 }
 
 function Page() {
+  rev.value;
   const r = route.value;
   const parts = r.split('/').filter(Boolean);
   const lock = game.life.lock(r);
   if (lock) return <Locked reason={lock} />;
+  if (isCasual()) {
+    if (r === '/') return <CasualHome />;
+    if (r === '/act') return <CasualAct />;
+    if (r === '/people') return <CasualPeople />;
+    if (r === '/money') return <CasualMoney />;
+    if (r === '/jobs') return <CasualJobs />;
+    if (parts[0] === 'log') return <CasualLog path={r} />;
+  }
   if (parts[0] === 'life') return <LifeApp path={r} />;
   if (parts[0] === 'stock' && parts[1]) return <StockDetail id={parts[1]} />;
   if (parts[0] === 'estate') return <EstateApp path={r} />;
@@ -449,6 +466,10 @@ function Page() {
 }
 
 export function App() {
+  // カジュアルモードは淡い色の配色（html.casual）
+  rev.value;
+  const casual = isCasual();
+  useEffect(() => { document.documentElement.classList.toggle('casual', casual); }, [casual]);
   return (
     <div class="app">
       <Sidebar />

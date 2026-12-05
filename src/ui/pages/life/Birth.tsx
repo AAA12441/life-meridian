@@ -1,4 +1,5 @@
 // 出生：難易度・出生モードを選び、出生カードで家庭を確認してから人生を始める
+import { currentMode } from '../../../engine/save';
 import { useState } from 'preact/hooks';
 import { Dice5, RefreshCw, SlidersHorizontal } from 'lucide-preact';
 import { CLASSES, CLASS_MAP, POLICIES, POLICY_NAME, PREFS, TRAIT_MAP } from '../../../engine/life/data';
@@ -66,18 +67,43 @@ export function Birth() {
     await new Promise((r) => setTimeout(r, 30));
     try {
       const diff: Difficulty = mode === 'random' ? (['easy', 'normal', 'hard'] as const)[Math.floor(Math.random() * 3)] : mode;
-      await newGame(diff, undefined, { ...(custom ? o : {}), mode });
+      await newGame(diff, undefined, { ...(custom ? o : {}), mode, casual: casualMode || undefined });
       setBorn(true);
     } catch (e) { toast('新しい人生を始められませんでした', 'neg', String(e)); }
     setBusy(false);
   };
   const set = (patch: Partial<BirthOpts>) => setO({ ...o, ...patch });
+  const casualMode = currentMode() === 'casual';
   return (
     <div class="lf-birth" role="dialog" aria-modal="true" aria-label="出生">
       <div class="lf-birth-in">
         <h1>MERIDIAN LIFE</h1>
-        <p class="lead">日本で0歳から始まる、人生と資産のシミュレーション</p>
-        {!born ? (
+        <p class="lead">{casualMode ? '選ぶだけで進む、ちょっとした人生（カジュアルモード）' : '日本で0歳から始まる、人生と資産のシミュレーション'}</p>
+        {!born && casualMode ? (
+          <>
+            <div class="lf-card cz-intro">
+              <h2>カジュアルモード</h2>
+              <p>日本のどこかの家庭に、ランダムに生まれます。「1歳 年を取る」を押して人生を進め、届く選択肢を選ぶだけ。お金・税金・投資の計算は自動です。</p>
+              <ul>
+                <li>1回の人生は15〜30分ほど</li>
+                <li>毎年の「重点行動」と、人生の分かれ道の選択で結果が変わる</li>
+                <li>人生の目標を決めて挑戦できる（決めなくてもよい）</li>
+              </ul>
+              <details style={{ marginTop: 8 }}>
+                <summary>名前と性別を決める（任意）</summary>
+                <div class="lf-form" style={{ marginTop: 8 }}>
+                  <div class="two">
+                    <label>姓<input value={o.surname ?? ''} maxLength={8} placeholder="ランダム" onInput={(e) => { setCustom(true); set({ surname: (e.target as HTMLInputElement).value }); }} /></label>
+                    <label>名<input value={o.given ?? ''} maxLength={8} placeholder="ランダム" onInput={(e) => { setCustom(true); set({ given: (e.target as HTMLInputElement).value }); }} /></label>
+                  </div>
+                  <label>性別<select value={o.sex ?? ''} onChange={(e) => { setCustom(true); set({ sex: ((e.target as HTMLSelectElement).value || undefined) as any }); }}><option value="">ランダム</option><option value="m">男性</option><option value="f">女性</option></select></label>
+                </div>
+              </details>
+            </div>
+            <button class="btn gold lg block" disabled={busy} onClick={roll}>{busy ? '世界を準備しています…' : '生まれる'}</button>
+            <p class="lf-note" style={{ textAlign: 'center' }}>ゲーム内のお金はすべて架空です。現実のお金への換金や課金はありません。</p>
+          </>
+        ) : !born ? (
           <>
             <div class="lf-card">
               <h2>難易度</h2>

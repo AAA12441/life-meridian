@@ -6,21 +6,39 @@ import { SPEEDS } from './types';
 const DB = 'jinsei-sim';
 const STORE = 'saves';
 const LS_PREFIX = 'jinsei-sim:';
-// ===== セーブスロット（1〜3）。スロット1はこれまでのキーをそのまま使う =====
-export const SLOTS = 3;
-const SLOT_KEY = LS_PREFIX + 'slot';
 const META_KEY = LS_PREFIX + 'slots';
-let slot = (() => { try { const n = Number(localStorage.getItem(SLOT_KEY)); return n >= 1 && n <= SLOTS ? Math.floor(n) : 1; } catch { return 1; } })();
+// ===== セーブスロット =====
+// 本格モード：スロット1〜3（スロット1はこれまでのキーをそのまま使う）。カジュアルモード：スロット4〜6（キーは @4〜@6）
+// モードごとに保存先が分かれているので、片方のセーブがもう片方に混ざることはない
+export type PlayMode = 'full' | 'casual';
+export const SLOTS = 3;
+const MODE_KEY = LS_PREFIX + 'mode';
+const slotKeyOf = (m: PlayMode) => LS_PREFIX + (m === 'casual' ? 'slot-casual' : 'slot');
+const firstSlot = (m: PlayMode) => (m === 'casual' ? 4 : 1);
+let mode: PlayMode = (() => { try { return localStorage.getItem(MODE_KEY) === 'casual' ? 'casual' : 'full'; } catch { return 'full'; } })();
+const inMode = (n: number, m: PlayMode) => n >= firstSlot(m) && n < firstSlot(m) + SLOTS;
+let slot = (() => { try { const n = Math.floor(Number(localStorage.getItem(slotKeyOf(mode)))); return inMode(n, mode) ? n : firstSlot(mode); } catch { return firstSlot(mode); } })();
+export const currentMode = () => mode;
 export const currentSlot = () => slot;
-export function setSlot(n: number) { if (!(n >= 1 && n <= SLOTS)) return; slot = Math.floor(n); try { localStorage.setItem(SLOT_KEY, String(slot)); } catch { /* noop */ } }
+/** モードの中での番号（1〜3） */
+export const slotNo = (n = slot) => n - firstSlot(mode) + 1;
+/** いまのモードのスロット番号（1〜3 → 実際の番号） */
+export const slotOf = (no: number) => firstSlot(mode) + no - 1;
+export function setSlot(n: number) { if (!inMode(n, mode)) return; slot = Math.floor(n); try { localStorage.setItem(slotKeyOf(mode), String(slot)); } catch { /* noop */ } }
+/** 遊び方（モード）を切り替える。読み込み直しは呼ぶ側で行う */
+export function setMode(m: PlayMode) {
+  mode = m;
+  try { localStorage.setItem(MODE_KEY, m); const n = Math.floor(Number(localStorage.getItem(slotKeyOf(m)))); slot = inMode(n, m) ? n : firstSlot(m); } catch { slot = firstSlot(m); }
+}
 const sfx = () => (slot === 1 ? '' : `@${slot}`);
 const keyMain = () => 'main' + sfx();
 const keyBackup = () => 'backup' + sfx();
 export interface SlotMeta { name: string; age: number; gen: number; dead: boolean; savedAt: number; net?: number }
-export function slotMetas(): (SlotMeta | null)[] {
-  let m: Record<string, SlotMeta> = {};
-  try { m = JSON.parse(localStorage.getItem(META_KEY) ?? '{}') ?? {}; } catch { /* noop */ }
-  return Array.from({ length: SLOTS }, (_, i) => m[String(i + 1)] ?? null);
+/** モードのスロット（3つ）の概要。m を省くといまのモード */
+export function slotMetas(m: PlayMode = mode): (SlotMeta | null)[] {
+  let all: Record<string, SlotMeta> = {};
+  try { all = JSON.parse(localStorage.getItem(META_KEY) ?? '{}') ?? {}; } catch { /* noop */ }
+  return Array.from({ length: SLOTS }, (_, i) => all[String(firstSlot(m) + i)] ?? null);
 }
 function writeMeta(meta: SlotMeta | null) {
   try { const m = JSON.parse(localStorage.getItem(META_KEY) ?? '{}') ?? {}; if (meta) m[String(slot)] = meta; else delete m[String(slot)]; localStorage.setItem(META_KEY, JSON.stringify(m)); } catch { /* noop */ }

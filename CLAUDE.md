@@ -21,6 +21,7 @@ npx vite preview --port 4173 && python3 scripts/e2e.py   # ブラウザ総合テ
 - `src/engine/life/`：人生シミュレーション（`LifeSim` は Extension。独自の乱数 `s.life.rs`）。出生・家庭・年齢・能力・教育・暮らし・健康・寿命・家族・人生イベント。データは `data.ts`（都道府県・家庭環境・学校・暮らし）と `events.ts`（イベント）に1行足せば増える。金額は基準物価で持ち、支払い時に `idx()`（給与と同じ物価指数）を掛ける。出典は `docs/LIFE_SOURCES.md`
 - 時間は画面のボタンで進める（`store.ts` の `advance(months)`。1日＝`Game.step()`×8 を省略せずに回し、`s.life.halt`・選択・死亡で止まる）。実時間のループは使わない
 - 年齢制限は `LifeSim.lock(route)`（画面）と `CareerHost.gate()`（応募・勤務）。既存エンジンのテストは `newClassicState()`（人生を止めた成人・100万円）を使う
+- `src/engine/life/casual.ts`・`casualOps.ts`・`events_casual.ts`：カジュアルモード（`s.life.casual`・`s.life.cz`。誕生日に選択肢イベント、年間の重点行動、目標、おまかせ投資、アドバイザー、称号）。画面は `src/ui/pages/casual/`、配色は `src/styles/casual.css`（`html.casual`）。セーブは本格がスロット1〜3、カジュアルが4〜6（`save.ts` の `setMode`）
 - `src/engine/career/`：仕事・キャリア・学習（`CareerSim` は Extension。独自の乱数 `career.rs`）。設計は `docs/CAREER_SYSTEM.md`
 - `src/engine/advisor/`：パーソナルアドバイザー（`AdvisorSim` は Extension。外部AIなし・乱数なし・公開情報だけを読む。助言・通知・売買提案を行う。注文は既存の売買処理で実行する。プレイヤーが確定したとき、または自動運用（`s.advisor.auto.on`。初期値はオフで、プレイヤーがオンにしたときだけ）の1日1回の点検のとき。カジノ・宝くじ・競馬の自動ベットは作らない。提案の追跡と成績は `advisor/trade.ts`）。設計は `docs/ADVISOR_SYSTEM.md`
 - `src/casino/`：カジノの抽選と配当（純関数）

@@ -7,6 +7,7 @@ import './styles/dividends.css';
 import './styles/life.css';
 import { App } from './ui/App';
 import './styles/theme.css';
+import './styles/casual.css';
 import { boot, ready } from './ui/store';
 import { startAudio } from './audio/bind';
 

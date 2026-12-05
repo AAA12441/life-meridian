@@ -3,6 +3,7 @@
 import type { SkillId } from '../career/skills';
 import type { StatId } from './data';
 import type { LifeState, Tone } from './types';
+import { CASUAL_EVENTS } from './events_casual';
 
 export interface Fx {
   /** 能力の増減 */
@@ -24,6 +25,9 @@ export interface Fx {
   /** 結果の一文（年表に残る） */
   text?: string;
   tone?: Tone;
+  /** カジュアル：お金・仕事・投資の操作（Game 側の処理。casualOps.ts） */
+  act?: 'invest' | 'sellRisk' | 'raise' | 'switchJob' | 'quit' | 'bonus' | 'loss' | 'travel' | 'hobby' | 'side';
+  arg?: number;
 }
 export interface EvOpt {
   l: string; sub?: string; fx: Fx;
@@ -54,13 +58,15 @@ export interface EvDef {
   /** 重要イベント（時間の一括進行を止める） */
   big?: boolean;
   cat?: string;
+  /** カジュアルモードだけで起きる */
+  casual?: boolean;
 }
 
 const stud = (c: Ctx) => c.student;
 const work = (c: Ctx) => c.fulltime;
 const lv = (k: StatId, d = 50) => (c: Ctx) => Math.max(0.1, Math.min(0.95, 0.5 + (c.s[k] - d) / 80));
 
-export const EVENTS: EvDef[] = [
+const BASE_EVENTS: EvDef[] = [
   // ===== 乳幼児期 =====
   { id: 'first_word', t: 'はじめての言葉', b: 'はじめて意味のある言葉を話した。家族が大喜びしている。', w: 30, a: [1, 1], once: true, fx: { s: { comm: 2, happy: 3 }, love: 2 }, cat: '成長' },
   { id: 'first_walk', t: 'はじめての一歩', b: 'つかまり立ちから、ついに自分の足で歩いた。', w: 30, a: [1, 1], once: true, fx: { s: { sport: 2, stamina: 2, happy: 2 } }, cat: '成長' },
@@ -374,4 +380,6 @@ export const EVENTS: EvDef[] = [
   { id: 'life_review', t: '人生を振り返る', b: '古いアルバムを開いた。いろいろなことがあった。', w: 6, a: [70, 110], cd: 60, fx: { s: { happy: 3, mental: 1 } }, cat: '老後' },
   { id: 'teach_young', t: '若い人に教える', b: '地域の子どもたちに、昔の遊びや仕事の話を教えてほしいと頼まれた。', w: 5, a: [62, 90], cd: 50, opts: [{ l: '引き受ける', fx: { s: { happy: 5, comm: 1.5 }, flag: 'volunteer', text: '地域の子どもたちに、自分の経験を伝えた' } }, { l: '遠慮する', fx: {} }], cat: '老後' },
 ];
+/** 本格モードの出来事 ＋ カジュアル専用の選択肢イベント（casual: true は本格モードでは起きない） */
+export const EVENTS: EvDef[] = [...BASE_EVENTS, ...CASUAL_EVENTS];
 export const EVENT_MAP = Object.fromEntries(EVENTS.map((e) => [e.id, e])) as Record<string, EvDef>;

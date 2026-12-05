@@ -78,7 +78,13 @@ with sync_playwright() as p:
         check(f'「節目まで」で次の節目の日まで進む（予定{ms}日・実際{d1 - d0}日）', 0 < d1 - d0 <= ms)
     pg.evaluate('() => { const g = window.__game; if (g.s.life.newFeats?.length) g.life.ackFeatures(); while (g.s.life.pending) g.life.choose(0); g.afterChange(); }')
     pg.wait_for_timeout(200)
-    pg.locator('.lf-side', has_text='自動').click(); pg.wait_for_selector('.lf-speed', timeout=5000)
+    # 自動進行は選択肢が出るとすぐ止まる（仕様）。止まったら選んで、もう一度
+    for _ in range(4):
+        pg.evaluate('() => { const g = window.__game; if (g.s.life.newFeats?.length) g.life.ackFeatures(); let n = 0; while (g.s.life.pending && n++ < 10) { const i = g.s.life.pending.opts.findIndex((o) => !o.disabled); g.life.choose(Math.max(0, i)); } g.afterChange(); }')
+        pg.wait_for_timeout(200)
+        pg.locator('.lf-side', has_text='自動').click()
+        try: pg.wait_for_selector('.lf-speed', timeout=3000); break
+        except Exception: pass
     s0 = pg.evaluate("() => localStorage.getItem('jinsei.auto') || 'normal'"); pg.locator('.lf-speed').click(timeout=3000); pg.wait_for_timeout(50)
     s1 = pg.evaluate("() => localStorage.getItem('jinsei.auto')")
     check(f'自動進行中は速さを切り替えられる（{s0}→{s1}）', s0 != s1)
