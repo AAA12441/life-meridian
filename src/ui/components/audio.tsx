@@ -9,7 +9,7 @@ import { ambience } from '../../audio/ambience';
 import { play } from '../../audio/sounds';
 import { voice } from '../../audio/voice';
 import { setTitle } from '../../audio/bind';
-import { game, navigate, switchMode } from '../store';
+import { game, navigate, switchMode, switching } from '../store';
 import { currentMode, slotMetas } from '../../engine/save';
 import { gameDate, yen } from '../format';
 import { Toggle } from './common';
@@ -93,10 +93,10 @@ function ModeSelect({ onPick }: { onPick: () => void }) {
       {MODES_INFO.map((m) => {
         const meta = slotMetas(m.id).find(Boolean);
         return (
-          <button class={`ts-mode${cur === m.id ? ' on' : ''}`} aria-pressed={cur === m.id} onClick={() => { play('ui.confirm'); if (cur === m.id) onPick(); else switchMode(m.id); }}>
+          <button class={`ts-mode${cur === m.id ? ' on' : ''}`} aria-pressed={cur === m.id} disabled={switching.value} onClick={async () => { play('ui.confirm'); if (cur !== m.id) await switchMode(m.id); onPick(); }}>
             <b>{m.name}</b><span class="time">{m.time}</span>
             <ul>{m.points.map((x) => <li>{x}</li>)}</ul>
-            <span class="go">{cur === m.id ? 'いま選ばれています（タップで開始）' : meta ? `このモードの続き：${meta.name}（${meta.dead ? `享年${meta.age}` : `${meta.age}歳`}）` : 'このモードで新しく始める'}</span>
+            <span class="go">{switching.value ? '切り替えています…' : cur === m.id ? 'いま選ばれています（タップで開始）' : meta ? `このモードの続き：${meta.name}（${meta.dead ? `享年${meta.age}` : `${meta.age}歳`}）` : 'このモードで新しく始める'}</span>
           </button>
         );
       })}

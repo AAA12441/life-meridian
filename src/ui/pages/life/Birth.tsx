@@ -55,6 +55,7 @@ function Card() {
 }
 
 export function Birth() {
+  rev.value; // モードを切り替えたとき（出生画面のまま）にも描き直す
   const show = needBirth.value;
   const [mode, setMode] = useState<LifeMode>('normal');
   const [custom, setCustom] = useState(false);

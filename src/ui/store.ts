@@ -388,6 +388,7 @@ export async function boot() {
   applyMotionClass();
   await claimTab();
   const cloud = await connectCloud();
+  cloudRef = cloud;
   // クラウドへの複製はスロット1だけ（ほかのスロットは、この端末のブラウザ内に保存）
   setCloudStore(currentSlot() === 1 ? cloud : null);
   cloudReady.value = !!cloud && currentSlot() === 1;
@@ -463,13 +464,36 @@ export function advanceToImportant() {
 }
 
 /** 遊び方（モード）を切り替える：いまの人生を保存してから読み込み直す（セーブは別々） */
-export function switchMode(m: PlayMode) {
+let cloudRef: Awaited<ReturnType<typeof connectCloud>> | null = null;
+export const switching = signal(false);
+/**
+ * 遊び方（モード）を切り替える。ページを読み込み直さず、その場でセーブを入れ替える（速い）。
+ * いまの人生は保存してから切り替える。切り替え先にセーブがなければ出生画面へ
+ */
+export async function switchMode(m: PlayMode) {
   if (m === currentMode()) return;
-  stopAdvance();
-  try { if (!needBirth.peek() && !tabInactive.value) saveLocalSync(game.s); } catch { /* noop */ }
-  setMode(m);
-  tabInactive.value = true;
-  location.reload();
+  await swapSave(() => setMode(m));
+}
+/** いまの人生を保存してから、保存先（モード・スロット）を変えて読み込む。ページは読み込み直さない */
+async function swapSave(change: () => void) {
+  if (switching.value || tabInactive.value) return;
+  switching.value = true;
+  try {
+    stopAdvance();
+    if (!needBirth.peek()) { try { saveLocalSync(game.s); await saveGame(game.s, true); } catch { /* noop */ } }
+    change();
+    setCloudStore(currentSlot() === 1 ? cloudRef : null);
+    cloudReady.value = !!cloudRef && currentSlot() === 1;
+    haltNote.value = null; rankUp.value = null; bankrupt.value = false;
+    const res = await loadGame();
+    if (res.state) { attach(new Game(res.state)); needBirth.value = false; }
+    else { attach(new Game(newState('normal'))); needBirth.value = true; }
+    navigate('/');
+    tickRev.value++;
+  } catch (e) {
+    toast('切り替えられませんでした。ページを読み込み直します', 'neg', String(e));
+    tabInactive.value = true; location.reload();
+  } finally { switching.value = false; }
 }
 export { currentMode };
 
@@ -489,13 +513,9 @@ export async function resetSave() {
 }
 
 /** セーブスロットを切り替える（いまの人生を保存してから読み込み直す） */
-export function switchSlot(n: number) {
+export async function switchSlot(n: number) {
   if (n === currentSlot()) return;
-  stopAdvance();
-  try { if (!needBirth.peek() && !tabInactive.value) saveLocalSync(game.s); } catch { /* noop */ }
-  setSlot(n);
-  tabInactive.value = true; // 読み込み直すまでの間に、いまの人生を新しいスロットへ書き込まないようにする
-  location.reload();
+  await swapSave(() => setSlot(n));
 }
 
 export function exportSave(): string { return serialize(game.s); }
